@@ -1,0 +1,3346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>{{ branding.app_title or "Case Central" }} — Legal Practice PWA</title>
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="{{ branding.app_title or 'Case Central' }}" />
+  <link rel="manifest" href="/assets/casecentral/manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="{{ branding.app_logo or '/assets/casecentral/images/pwa-192x192.png' }}" />
+  <link rel="apple-touch-icon" href="{{ branding.app_logo or '/assets/casecentral/images/pwa-192x192.png' }}" />
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --sidebar: #0f172a;
+      --sidebar-hover: #1e293b;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --success: #059669;
+      --success-bg: #ecfdf5;
+      --warning: #d97706;
+      --warning-bg: #fffbeb;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --radius: 12px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-lg: 0 16px 40px rgba(15, 23, 42, 0.18);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Login Screen */
+    .login-screen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    }
+    .login-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--surface);
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: var(--shadow-lg);
+    }
+    .login-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+    .login-brand img { width: 42px; height: 42px; border-radius: 10px; object-fit: contain; }
+    .login-brand h1 { font-size: 20px; font-weight: 700; }
+    .login-brand p { font-size: 12.5px; color: var(--muted); }
+
+    /* App Shell */
+    .app-shell { display: flex; min-height: 100vh; }
+    .sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      z-index: 39;
+    }
+    .sidebar-backdrop.open { display: block; }
+    .sidebar {
+      width: 268px;
+      background: var(--sidebar);
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      top: 0; bottom: 0; left: 0;
+      z-index: 40;
+      transition: transform 0.25s ease;
+    }
+    .sidebar-header {
+      padding: 16px 18px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .sidebar-brand-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .sidebar-header img { width: 34px; height: 34px; border-radius: 8px; background: #fff; padding: 2px; object-fit: contain; }
+    .sidebar-header .brand-name { font-size: 15px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sidebar-header .brand-sub { font-size: 11px; color: #94a3b8; }
+
+    .sidebar-nav { flex: 1; overflow-y: auto; padding: 12px 10px 80px; }
+    .nav-group { margin-bottom: 12px; }
+    .nav-group-title {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #64748b;
+      padding: 6px 10px 4px;
+    }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      min-height: 40px;
+      background: transparent;
+      border: none;
+      color: #cbd5e1;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.15s ease;
+    }
+    .nav-item:hover { background: var(--sidebar-hover); color: #fff; }
+    .nav-item.active { background: #2563eb; color: #fff; font-weight: 600; }
+
+    .sidebar-footer {
+      padding: 12px 14px;
+      border-top: 1px solid rgba(255,255,255,0.08);
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .main-area {
+      flex: 1;
+      margin-left: 268px;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      padding-bottom: 84px;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .menu-toggle {
+      display: none;
+      min-width: 40px;
+      min-height: 40px;
+      align-items: center;
+      justify-content: center;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 18px;
+    }
+    .page-title { font-size: 16.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .topbar-actions { display: flex; align-items: center; gap: 8px; }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--success-bg);
+      color: var(--success);
+      white-space: nowrap;
+    }
+    .status-pill.offline { background: var(--warning-bg); color: var(--warning); }
+
+    .content { padding: 18px 20px; max-width: 1400px; width: 100%; margin: 0 auto; }
+
+    /* Cards & Grids */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+    }
+    .kpi-label { font-size: 12px; font-weight: 600; color: var(--muted); }
+    .kpi-val { font-size: 26px; font-weight: 800; margin-top: 4px; color: var(--text); }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .card-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .card-title { font-size: 14.5px; font-weight: 700; }
+    .card-body { padding: 16px; }
+
+    /* Mobile App Launcher Grid */
+    .app-section { margin-bottom: 20px; }
+    .app-section-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    .app-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 10px;
+    }
+    .app-tile {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      text-align: left;
+      min-height: 76px;
+    }
+    .app-tile:active { transform: scale(0.98); background: var(--surface-2); }
+    .app-tile-icon { font-size: 20px; }
+    .app-tile-label { font-size: 13px; font-weight: 600; color: var(--text); line-height: 1.25; }
+
+    /* Buttons & Inputs */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 40px;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .btn-primary { background: #0f172a; border-color: #0f172a; color: #fff; }
+    .btn-accent { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+    .btn-sm { min-height: 34px; padding: 5px 10px; font-size: 12px; }
+
+    .form-group { margin-bottom: 14px; position: relative; }
+    .form-label { display: block; font-size: 12.5px; font-weight: 600; color: var(--text); margin-bottom: 5px; }
+    .form-control {
+      width: 100%;
+      min-height: 42px;
+      padding: 9px 12px;
+      font-size: 16px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--surface);
+      color: var(--text);
+      outline: none;
+    }
+    textarea.form-control { min-height: 90px; }
+    .form-control:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37,99,235,0.12); }
+
+    /* Searchable Link Dropdown */
+    .link-picker-wrap { position: relative; }
+    .link-picker-input { padding-right: 38px; }
+    .link-picker-caret {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 14px;
+      width: 30px;
+      height: 30px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .link-dropdown {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: calc(100% + 4px);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: var(--shadow-lg);
+      max-height: 220px;
+      overflow-y: auto;
+      z-index: 75;
+      display: none;
+    }
+    .link-dropdown.open { display: block; }
+    .link-option {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      font-size: 13.5px;
+    }
+    .link-option:last-child { border-bottom: none; }
+    .link-option:hover, .link-option:active { background: var(--accent-soft); }
+    .link-option-sub { font-size: 11.5px; color: var(--muted); }
+
+    /* Toolbar, Tables & Mobile List Cards */
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .search-box { flex: 1; min-width: 200px; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--border); }
+    th { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); background: var(--surface-2); }
+    tr.clickable { cursor: pointer; }
+    tr.clickable:hover { background: #f8fafc; }
+
+    .mobile-cards { display: none; }
+    .mobile-record-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 14px;
+      margin-bottom: 10px;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+    }
+    .mobile-record-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
+    .mobile-record-title { font-size: 14px; font-weight: 700; color: var(--text); word-break: break-word; }
+    .mobile-record-meta { font-size: 12.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px; }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: #e2e8f0;
+      color: #334155;
+      white-space: nowrap;
+    }
+    .badge-green { background: var(--success-bg); color: var(--success); }
+    .badge-blue { background: var(--accent-soft); color: var(--accent); }
+    .badge-orange { background: var(--warning-bg); color: var(--warning); }
+    .badge-red { background: var(--danger-bg); color: var(--danger); }
+
+    /* Drawer */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 60;
+      display: none;
+      justify-content: flex-end;
+    }
+    .drawer-backdrop.open { display: flex; }
+    .drawer {
+      width: 100%;
+      max-width: 720px;
+      background: var(--surface);
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow-lg);
+    }
+    .drawer-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .drawer-body { flex: 1; overflow-y: auto; padding: 18px; }
+    .drawer-footer {
+      padding: 12px 18px calc(12px + env(safe-area-inset-bottom));
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      background: var(--surface-2);
+    }
+
+    /* Camera Scanner Box */
+    .camera-box {
+      position: relative;
+      background: #000;
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 14px;
+      display: none;
+    }
+    .camera-box.active { display: block; }
+    .camera-box video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
+    .camera-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .camera-reticle {
+      width: 72%;
+      height: 110px;
+      border: 2px solid #38bdf8;
+      border-radius: 10px;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);
+    }
+
+    /* AI Studio Tabs & Preview */
+    .studio-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+    .studio-preview-doc {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      font-size: 13.5px;
+      line-height: 1.6;
+      max-height: 50vh;
+      overflow-y: auto;
+    }
+    .studio-var-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+      background: var(--surface-2);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 90;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: var(--shadow-lg);
+      display: none;
+      max-width: 92vw;
+      text-align: center;
+    }
+    .toast.show { display: block; }
+
+    /* Bottom Install Banner */
+    .install-banner {
+      position: fixed;
+      bottom: 72px;
+      left: 12px;
+      right: 12px;
+      max-width: 520px;
+      margin: 0 auto;
+      z-index: 45;
+      background: #0f172a;
+      color: #fff;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: var(--shadow-lg);
+    }
+    .install-banner.show { display: flex; }
+    .install-banner-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .install-banner-left img { width: 36px; height: 36px; border-radius: 8px; background: #fff; padding: 2px; object-fit: contain; flex-shrink: 0; }
+    .install-banner-title { font-size: 13.5px; font-weight: 700; color: #fff; }
+    .install-banner-sub { font-size: 11.5px; color: #cbd5e1; }
+    .install-banner-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+    /* Mobile Bottom Nav */
+    .mobile-nav {
+      display: none;
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      z-index: 35;
+      padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+      justify-content: space-around;
+      box-shadow: 0 -2px 10px rgba(15,23,42,0.06);
+    }
+    .mobile-nav-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: 4px 10px;
+      min-width: 56px;
+      cursor: pointer;
+    }
+    .mobile-nav-btn span:first-child { font-size: 18px; line-height: 1.1; }
+    .mobile-nav-btn.active { color: var(--accent); }
+
+    @media (max-width: 900px) {
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .main-area { margin-left: 0; }
+      .menu-toggle { display: inline-flex; }
+      .mobile-nav { display: flex; }
+      .content { padding: 14px 12px; }
+      .desktop-only-label { display: none; }
+    }
+
+    @media (max-width: 640px) {
+      .desktop-table-wrap { display: none; }
+      .mobile-cards { display: block; }
+      .topbar { padding: 10px 12px; }
+      .drawer { max-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="drawer-backdrop" class="drawer-backdrop">
+    <div class="drawer">
+      <div class="drawer-header">
+        <div style="min-width:0;">
+          <div id="drawer-title" style="font-size:15.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Record</div>
+          <div id="drawer-sub" style="font-size:12px;color:var(--muted);"></div>
+        </div>
+        <button class="btn btn-sm" onclick="closeDrawer()">✕ Close</button>
+      </div>
+      <div id="drawer-body" class="drawer-body"></div>
+      <div id="drawer-footer" class="drawer-footer"></div>
+    </div>
+  </div>
+  <div id="toast" class="toast"></div>
+  <div id="install-banner" class="install-banner">
+    <div class="install-banner-left">
+      <img src="{{ branding.app_logo or '/assets/casecentral/images/pwa-192x192.png' }}" alt="App Icon" />
+      <div>
+        <div class="install-banner-title">Install {{ branding.app_title or 'Case Central' }}</div>
+        <div class="install-banner-sub" id="install-banner-sub">Add to Home Screen for quick access</div>
+      </div>
+    </div>
+    <div class="install-banner-actions">
+      <button class="btn btn-accent btn-sm" id="banner-install-btn">Install App</button>
+      <button class="btn btn-sm" id="banner-dismiss-btn" style="background:transparent;color:#94a3b8;border-color:#334155;">✕</button>
+    </div>
+  </div>
+
+  <script>
+    window.CC_PWA = {
+      csrfToken: {{ csrf_token | tojson }},
+      isGuest: {{ is_guest | tojson }},
+      user: {{ user | tojson }},
+      branding: {{ branding | tojson }}
+    };
+  </script>
+  <script>
+    (function () {
+      const FRAPPE_FIELDTYPE_GROUPS = [
+        { label: 'Standard / Common', items: ['Data', 'Date', 'Datetime', 'Time', 'Duration', 'Currency', 'Int', 'Float', 'Percent', 'Check', 'Select', 'Phone', 'Signature'] },
+        { label: 'Text & Content', items: ['Small Text', 'Text', 'Long Text', 'Text Editor', 'Markdown Editor', 'HTML Editor', 'HTML', 'Code', 'JSON'] },
+        { label: 'Relationships & Tables', items: ['Link', 'Dynamic Link', 'Table', 'Table MultiSelect'] },
+        { label: 'Media & Attachments', items: ['Attach', 'Attach Image', 'Attachment Gallery', 'Image'] },
+        { label: 'Special & Controls', items: ['Autocomplete', 'Barcode', 'Color', 'Geolocation', 'Icon', 'Rating', 'Password', 'Read Only', 'Heading', 'Button'] },
+        { label: 'Layout Break Fields', items: ['Section Break', 'Column Break', 'Tab Break', 'Fold'] }
+      ];
+
+      const state = {
+        boot: null,
+        activeView: 'overview',
+        activeDoctype: null,
+        activeReport: 'Case Diary',
+        searchQuery: '',
+        deferredInstallPrompt: null,
+        online: navigator.onLine,
+        cameraStream: null,
+        cameraTimer: null,
+        html5QrInstance: null
+      };
+
+      const appEl = document.getElementById('app');
+
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/api/method/casecentral.pwa.service_worker', { scope: '/casecentral-app' })
+            .then((reg) => {
+              reg.update().catch(() => {});
+              reg.addEventListener('updatefound', () => {
+                const newWorker = reg.installing;
+                if (!newWorker) return;
+                newWorker.addEventListener('statechange', () => {
+                  if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                    showToast('App updated to latest version. Reloading...');
+                    setTimeout(() => window.location.reload(), 900);
+                  }
+                });
+              });
+            })
+            .catch(() => {});
+        });
+      }
+
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+      function setupInstallBanner() {
+        if (isStandalone || sessionStorage.getItem('cc_install_dismissed_v2') === '1') return;
+        const banner = document.getElementById('install-banner');
+        const sub = document.getElementById('install-banner-sub');
+        const btn = document.getElementById('banner-install-btn');
+        const dismiss = document.getElementById('banner-dismiss-btn');
+        if (!banner || !btn) return;
+
+        if (state.deferredInstallPrompt) {
+          sub.textContent = 'Install Case Central App on your phone';
+          btn.textContent = 'Install App';
+          banner.classList.add('show');
+        } else if (isIOS) {
+          sub.textContent = 'Tap Share ⬆️ then "Add to Home Screen"';
+          btn.textContent = 'Add to Home';
+          banner.classList.add('show');
+        } else {
+          sub.textContent = 'Tap ⋮ → "Open in Chrome" → "Install app"';
+          btn.textContent = 'Install';
+          banner.classList.add('show');
+        }
+
+        btn.onclick = async () => {
+          if (state.deferredInstallPrompt) {
+            state.deferredInstallPrompt.prompt();
+            await state.deferredInstallPrompt.userChoice;
+            state.deferredInstallPrompt = null;
+            banner.classList.remove('show');
+            renderTopActions();
+          } else if (isIOS) {
+            showToast('In Safari, tap Share ⬆️ at the bottom, then tap "Add to Home Screen".');
+          } else {
+            showToast('Tap ⋮ at top-right → "Open in Chrome" → then tap ⋮ → "Install app".');
+          }
+        };
+
+        dismiss.onclick = () => {
+          sessionStorage.setItem('cc_install_dismissed_v2', '1');
+          banner.classList.remove('show');
+        };
+      }
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        state.deferredInstallPrompt = e;
+        renderTopActions();
+        setupInstallBanner();
+      });
+
+      window.addEventListener('appinstalled', () => {
+        state.deferredInstallPrompt = null;
+        const banner = document.getElementById('install-banner');
+        if (banner) banner.classList.remove('show');
+        renderTopActions();
+        showToast('Case Central installed on your Home Screen!');
+      });
+
+      window.addEventListener('online', () => { state.online = true; updateOnlineBadge(); showToast('Back online'); });
+      window.addEventListener('offline', () => { state.online = false; updateOnlineBadge(); showToast('You are offline (cached mode)'); });
+
+      function refreshCurrentViewSilently() {
+        if (window.CC_PWA.isGuest || !state.boot || !state.online) return;
+        const drawerOpen = document.getElementById('drawer-backdrop').classList.contains('open');
+        if (drawerOpen) return;
+        if (state.activeView === 'overview') renderDashboard(true);
+        else if (state.activeView === 'doctype' && state.activeDoctype) loadDoctypeList(true);
+      }
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') refreshCurrentViewSilently();
+      });
+
+      let _lastBackOnHomeAt = 0;
+      let _exitingApp = false;
+      let _homeGuardUserActivated = false;
+
+      function armHomeGuard(fromUserGesture) {
+        if (fromUserGesture && !_homeGuardUserActivated) {
+          _homeGuardUserActivated = true;
+          history.pushState({ ccHomeGuard: true, hash: '#/overview', ua: true }, '', '/casecentral-app#/overview');
+          return;
+        }
+        if (!history.state || !history.state.ccHomeGuard) {
+          history.replaceState({ ccHomeBase: true, hash: '#/overview' }, '', '/casecentral-app#/overview');
+          history.pushState({ ccHomeGuard: true, hash: '#/overview' }, '', '/casecentral-app#/overview');
+        }
+      }
+
+      // Ensure a genuine user-activated history entry exists on Android Chrome once browser activates gesture
+      ['pointerdown', 'touchend', 'click', 'keydown'].forEach(evt => {
+        document.addEventListener(evt, () => {
+          const isActive = !navigator.userActivation || navigator.userActivation.hasBeenActive;
+          if (state.activeView === 'overview' && !_homeGuardUserActivated && isActive) {
+            armHomeGuard(true);
+          }
+        }, { passive: true });
+      });
+
+      window.addEventListener('popstate', () => {
+        if (_exitingApp) return;
+
+        const drawerOpen = document.getElementById('drawer-backdrop').classList.contains('open');
+        if (drawerOpen) {
+          closeDrawer(true);
+          if (state.activeView === 'overview') armHomeGuard();
+          return;
+        }
+
+        const sb = document.getElementById('pwa-sidebar');
+        if (sb && sb.classList.contains('open')) {
+          closeSidebar();
+          if (state.activeView === 'overview') armHomeGuard();
+          return;
+        }
+
+        if (state.activeView === 'overview') {
+          const now = Date.now();
+          if (now - _lastBackOnHomeAt <= 2500) {
+            _exitingApp = true;
+            if (history.length > 1) history.go(-history.length);
+            window.close();
+            return;
+          }
+          _lastBackOnHomeAt = now;
+          showToast('Press back again to exit');
+          history.pushState({ ccHomeGuard: true, hash: '#/overview' }, '', '/casecentral-app#/overview');
+          return;
+        }
+
+        handleHashRoute();
+      });
+
+      setInterval(() => {
+        if (document.visibilityState === 'visible') refreshCurrentViewSilently();
+      }, 30000);
+
+      function showToast(msg, isError) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.style.background = isError ? '#dc2626' : '#0f172a';
+        el.classList.add('show');
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.classList.remove('show'), 3500);
+      }
+      window.showToast = showToast;
+
+      async function apiCall(method, args = {}) {
+        const res = await fetch('/api/method/' + method, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Frappe-CSRF-Token': window.CC_PWA.csrfToken
+          },
+          credentials: 'same-origin',
+          body: JSON.stringify(args)
+        });
+        const data = await res.json();
+        if (!res.ok || data.exc) {
+          let errMsg = 'Request failed';
+          if (data._server_messages) {
+            try {
+              const msgs = JSON.parse(data._server_messages);
+              errMsg = JSON.parse(msgs[0]).message || errMsg;
+            } catch (_) {}
+          } else if (data.message) {
+            errMsg = data.message;
+          }
+          throw new Error(String(errMsg).replace(/<[^>]+>/g, ''));
+        }
+        return data.message;
+      }
+
+      async function uploadFileToFrappe(file) {
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('is_private', '1');
+        const upRes = await fetch('/api/method/upload_file', {
+          method: 'POST',
+          headers: { 'X-Frappe-CSRF-Token': window.CC_PWA.csrfToken },
+          credentials: 'same-origin',
+          body: fd
+        });
+        const upData = await upRes.json();
+        if (!upRes.ok || !upData.message || !upData.message.file_url) {
+          throw new Error('File upload failed');
+        }
+        return upData.message.file_url;
+      }
+
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      }
+
+      function statusBadge(val) {
+        if (!val) return '';
+        const v = String(val);
+        let cls = 'badge';
+        if (['Open', 'Active', 'Executed', 'Received', 'Available', 'Completed', 'DocType Created', 'Closed'].includes(v)) cls += ' badge-green';
+        else if (['Working', 'InProgress', 'In-Progress', 'Scheduled', 'Incoming Created', 'Taken Away / Incoming Created', 'Pending Execution', 'Ready for AI Studio'].includes(v)) cls += ' badge-blue';
+        else if (['Pending', 'Draft', 'Taken Away', 'Incoming Cancelled', 'Issued', 'Draft / No File'].includes(v)) cls += ' badge-orange';
+        else if (['Cancelled', 'Missing Files', 'Expired'].includes(v)) cls += ' badge-red';
+        return `<span class="${cls}">${escapeHtml(v)}</span>`;
+      }
+
+      function closeSidebar() {
+        const sb = document.getElementById('pwa-sidebar');
+        const bd = document.getElementById('sidebar-backdrop');
+        if (sb) sb.classList.remove('open');
+        if (bd) bd.classList.remove('open');
+      }
+
+      function toggleSidebar() {
+        const sb = document.getElementById('pwa-sidebar');
+        const bd = document.getElementById('sidebar-backdrop');
+        if (sb) sb.classList.toggle('open');
+        if (bd) bd.classList.toggle('open');
+      }
+
+      function renderLogin() {
+        const brand = window.CC_PWA.branding || {};
+        appEl.innerHTML = `
+          <div class="login-screen">
+            <form class="login-card" id="pwa-login-form">
+              <div class="login-brand">
+                <img src="${escapeHtml(brand.app_logo || '/assets/casecentral/images/pwa-192x192.png')}" alt="Logo" />
+                <div>
+                  <h1>${escapeHtml(brand.app_title || 'Case Central')}</h1>
+                  <p>Legal Practice Management PWA</p>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Email or Username</label>
+                <input class="form-control" type="text" id="login-usr" required placeholder="Administrator or user@firm.com" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Password</label>
+                <input class="form-control" type="password" id="login-pwd" required placeholder="Enter password" />
+              </div>
+              <button class="btn btn-primary" type="submit" style="width:100%;min-height:46px;font-size:15px;">Sign In to Case Central</button>
+            </form>
+          </div>
+        `;
+        document.getElementById('pwa-login-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          try {
+            const usr = document.getElementById('login-usr').value.trim();
+            const pwd = document.getElementById('login-pwd').value;
+            await apiCall('login', { usr, pwd });
+            window.location.reload();
+          } catch (err) {
+            showToast(err.message || 'Invalid credentials', true);
+          }
+        });
+      }
+
+      async function initApp() {
+        setupInstallBanner();
+        if (window.CC_PWA.isGuest) {
+          renderLogin();
+          return;
+        }
+        try {
+          state.boot = await apiCall('casecentral.pwa.get_pwa_bootstrap');
+          renderShell();
+          handleHashRoute();
+        } catch (err) {
+          appEl.innerHTML = `<div style="padding:40px;text-align:center;"><h2>Unable to load Case Central PWA</h2><p style="color:var(--muted);margin:10px 0;">${escapeHtml(err.message)}</p><a class="btn btn-primary" href="/desk">Open Desk</a></div>`;
+        }
+      }
+
+      function renderShell() {
+        const brand = state.boot.branding || {};
+        const user = state.boot.user || {};
+        const modules = state.boot.modules || [];
+
+        const navHtml = modules.map(mod => {
+          if (mod.id === 'overview') {
+            return `
+              <div class="nav-group">
+                <button class="nav-item" data-nav="overview"><span>📊</span><span>Dashboard</span></button>
+                <button class="nav-item" data-nav="apps"><span>📱</span><span>All Features (Grid)</span></button>
+                <button class="nav-item" data-nav="scanner"><span>📷</span><span>Barcode File Scanner</span></button>
+                <button class="nav-item" data-nav="reports"><span>📈</span><span>Reports Hub</span></button>
+              </div>
+            `;
+          }
+          const items = mod.doctypes.map(d => `
+            <button class="nav-item" data-doctype="${escapeHtml(d.doctype)}">
+              <span>•</span><span>${escapeHtml(d.label)}</span>
+            </button>
+          `).join('');
+          return `
+            <div class="nav-group">
+              <div class="nav-group-title">${escapeHtml(mod.title)}</div>
+              ${items}
+            </div>
+          `;
+        }).join('');
+
+        appEl.innerHTML = `
+          <div class="app-shell">
+            <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+            <aside class="sidebar" id="pwa-sidebar">
+              <div class="sidebar-header">
+                <div class="sidebar-brand-left">
+                  <img src="${escapeHtml(brand.app_logo || '/assets/casecentral/images/pwa-192x192.png')}" alt="Logo" />
+                  <div>
+                    <div class="brand-name">${escapeHtml(brand.app_title || 'Case Central')}</div>
+                    <div class="brand-sub">Legal Practice PWA</div>
+                  </div>
+                </div>
+              </div>
+              <nav class="sidebar-nav">${navHtml}</nav>
+              <div class="sidebar-footer">
+                <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(user.full_name)}</div>
+                <a href="/desk" class="btn btn-sm" style="background:#1e293b;color:#fff;border-color:#334155;">Desk</a>
+              </div>
+            </aside>
+            <div class="main-area">
+              <header class="topbar">
+                <div class="topbar-left">
+                  <button class="menu-toggle" id="menu-toggle" aria-label="Menu">☰</button>
+                  <div class="page-title" id="page-title">Dashboard</div>
+                </div>
+                <div class="topbar-actions" id="topbar-actions"></div>
+              </header>
+              <main class="content" id="main-content"></main>
+            </div>
+            <nav class="mobile-nav">
+              <button class="mobile-nav-btn" data-nav="overview"><span>📊</span><span>Home</span></button>
+              <button class="mobile-nav-btn" data-doctype="Case"><span>⚖️</span><span>Cases</span></button>
+              <button class="mobile-nav-btn" data-doctype="Matter"><span>📁</span><span>Matters</span></button>
+              <button class="mobile-nav-btn" data-nav="scanner"><span>📷</span><span>Scan</span></button>
+              <button class="mobile-nav-btn" data-nav="apps"><span>⊞</span><span>All Apps</span></button>
+            </nav>
+          </div>
+        `;
+
+        document.getElementById('menu-toggle').addEventListener('click', toggleSidebar);
+        document.getElementById('sidebar-backdrop').addEventListener('click', closeSidebar);
+
+        appEl.querySelectorAll('[data-nav]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            closeSidebar();
+            navigateTo(btn.getAttribute('data-nav'));
+          });
+        });
+
+        appEl.querySelectorAll('[data-doctype]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            closeSidebar();
+            openDoctypeView(btn.getAttribute('data-doctype'));
+          });
+        });
+
+        renderTopActions();
+      }
+
+      function updateOnlineBadge() {
+        const el = document.getElementById('online-pill');
+        if (!el) return;
+        el.className = 'status-pill' + (state.online ? '' : ' offline');
+        el.textContent = state.online ? '● Online' : '● Offline';
+      }
+
+      function renderTopActions() {
+        const container = document.getElementById('topbar-actions');
+        if (!container) return;
+        let html = `<span id="online-pill" class="status-pill ${state.online ? '' : 'offline'}">${state.online ? '● Online' : '● Offline'}</span>`;
+        if (state.deferredInstallPrompt) {
+          html += `<button class="btn btn-accent btn-sm" id="install-pwa-btn">⬇ <span class="desktop-only-label">Install</span></button>`;
+        }
+        html += `<button class="btn btn-primary btn-sm" id="top-ai-draft-btn">✨ <span class="desktop-only-label">AI Draft</span></button>`;
+        container.innerHTML = html;
+
+        const installBtn = document.getElementById('install-pwa-btn');
+        if (installBtn) {
+          installBtn.addEventListener('click', async () => {
+            state.deferredInstallPrompt.prompt();
+            await state.deferredInstallPrompt.userChoice;
+            state.deferredInstallPrompt = null;
+            renderTopActions();
+          });
+        }
+        document.getElementById('top-ai-draft-btn').addEventListener('click', openAIDraftModal);
+      }
+
+      function setActiveNavHighlight() {
+        appEl.querySelectorAll('.nav-item, .mobile-nav-btn').forEach(el => el.classList.remove('active'));
+        if (state.activeView === 'doctype' && state.activeDoctype) {
+          appEl.querySelectorAll(`[data-doctype="${CSS.escape(state.activeDoctype)}"]`).forEach(el => el.classList.add('active'));
+        } else {
+          appEl.querySelectorAll(`[data-nav="${CSS.escape(state.activeView)}"]`).forEach(el => el.classList.add('active'));
+        }
+      }
+
+      function setHash(h) {
+        if (window.location.hash !== h) {
+          history.pushState({ ccNav: true, hash: h }, '', '/casecentral-app' + h);
+        }
+      }
+
+      function handleHashRoute() {
+        const hash = (window.location.hash || '').replace(/^#\/?/, '');
+        if (hash.startsWith('doctype/')) {
+          return openDoctypeView(decodeURIComponent(hash.slice(8)), true);
+        }
+        if (hash === 'cases') return openDoctypeView('Case', true);
+        if (hash === 'matters') return openDoctypeView('Matter', true);
+        if (hash === 'file-movement') return openDoctypeView('File Movement', true);
+        if (hash === 'legal-templates') return openDoctypeView('Legal Templates', true);
+        if (hash === 'apps') return navigateTo('apps', true);
+        if (hash === 'scanner') return navigateTo('scanner', true);
+        if (hash === 'reports') return navigateTo('reports', true);
+        navigateTo('overview', true);
+      }
+
+      async function navigateTo(view, skipHash) {
+        stopCameraScanner();
+        if (document.getElementById('drawer-backdrop').classList.contains('open')) {
+          closeDrawer(true);
+        }
+        state.activeView = view;
+        state.activeDoctype = null;
+        if (!skipHash) setHash('#/' + view);
+        if (view === 'overview') armHomeGuard();
+        setActiveNavHighlight();
+        if (view === 'overview') return renderDashboard();
+        if (view === 'apps') return renderAllAppsGrid();
+        if (view === 'scanner') return renderScannerView();
+        if (view === 'reports') return renderReportsHub();
+      }
+
+      function renderAllAppsGrid() {
+        document.getElementById('page-title').textContent = 'All Features';
+        const main = document.getElementById('main-content');
+        const modules = state.boot.modules || [];
+
+        const specialSection = `
+          <div class="app-section">
+            <div class="app-section-title">Quick Tools & Reports</div>
+            <div class="app-grid">
+              <button class="app-tile" onclick="window._nav('scanner')"><span class="app-tile-icon">📷</span><span class="app-tile-label">Barcode Camera Scanner</span></button>
+              <button class="app-tile" onclick="window._openAIDraft()"><span class="app-tile-icon">✨</span><span class="app-tile-label">Draft Template with AI</span></button>
+              <button class="app-tile" onclick="window._openReport('Case Diary')"><span class="app-tile-icon">📅</span><span class="app-tile-label">Case Diary</span></button>
+              <button class="app-tile" onclick="window._openReport('Case Central Metrics')"><span class="app-tile-icon">📊</span><span class="app-tile-label">Case Central Metrics</span></button>
+              <button class="app-tile" onclick="window._openReport('Court Matters without Case')"><span class="app-tile-icon">⚖️</span><span class="app-tile-label">Matters without Case</span></button>
+              <button class="app-tile" onclick="window._openReport('Matter Analytics')"><span class="app-tile-icon">📈</span><span class="app-tile-label">Matter Analytics</span></button>
+            </div>
+          </div>
+        `;
+
+        const modHtml = modules.filter(m => m.doctypes && m.doctypes.length).map(mod => `
+          <div class="app-section">
+            <div class="app-section-title">${escapeHtml(mod.title)}</div>
+            <div class="app-grid">
+              ${mod.doctypes.map(d => `
+                <button class="app-tile" onclick="window._openDt('${escapeHtml(d.doctype)}')">
+                  <span class="app-tile-icon">📄</span>
+                  <span class="app-tile-label">${escapeHtml(d.label)}</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `).join('');
+
+        main.innerHTML = specialSection + modHtml;
+      }
+
+      async function renderDashboard(silent) {
+        document.getElementById('page-title').textContent = 'Dashboard';
+        const main = document.getElementById('main-content');
+        if (!silent) {
+          main.innerHTML = '<div class="card"><div class="card-body">Loading live practice overview...</div></div>';
+        }
+        try {
+          const data = await apiCall('casecentral.pwa.get_dashboard_summary');
+          const k = data.kpis || {};
+          const charts = data.charts || {};
+          const renderMiniChart = (title, rows, color) => {
+            const list = rows || [];
+            const maxVal = Math.max(1, ...list.map(x => Number(x.value || 0)));
+            return `
+              <div class="card">
+                <div class="card-header"><span class="card-title">${escapeHtml(title)}</span></div>
+                <div class="card-body">
+                  ${list.length ? list.map(x => `
+                    <div style="margin-bottom:8px;">
+                      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;">
+                        <span>${escapeHtml(x.label)}</span><strong>${x.value}</strong>
+                      </div>
+                      <div style="height:7px;background:var(--surface-2);border-radius:99px;overflow:hidden;">
+                        <div style="height:100%;width:${Math.round((Number(x.value || 0) / maxVal) * 100)}%;background:${color};border-radius:99px;"></div>
+                      </div>
+                    </div>
+                  `).join('') : '<div style="font-size:12px;color:var(--muted);">No data yet</div>'}
+                </div>
+              </div>
+            `;
+          };
+          main.innerHTML = `
+            <div class="kpi-grid">
+              <div class="kpi-card" onclick="window._openDt('Customer')"><div class="kpi-label">Clients</div><div class="kpi-val">${k.clients_count ?? 0}</div></div>
+              <div class="kpi-card" onclick="window._openDt('Matter')"><div class="kpi-label">Active / Total Matters</div><div class="kpi-val">${k.active_matters ?? 0} <span style="font-size:13px;color:var(--muted);font-weight:500;">/ ${k.total_matters ?? 0}</span></div></div>
+              <div class="kpi-card" onclick="window._openDt('Case')"><div class="kpi-label">Active Cases</div><div class="kpi-val">${k.active_cases ?? 0}</div></div>
+              <div class="kpi-card" onclick="window._openDt('Task')"><div class="kpi-label">Open / Done Tasks</div><div class="kpi-val">${k.open_tasks ?? 0} <span style="font-size:13px;color:var(--muted);font-weight:500;">/ ${k.completed_tasks ?? 0}</span></div></div>
+              <div class="kpi-card" onclick="window._openDt('File Movement')"><div class="kpi-label">Files Out</div><div class="kpi-val">${k.files_out ?? 0}</div></div>
+              <div class="kpi-card" onclick="window._openDt('Customer Appointment')"><div class="kpi-label">Appointments</div><div class="kpi-val">${k.appointments ?? 0}</div></div>
+              <div class="kpi-card" onclick="window._openDt('Legal Templates')"><div class="kpi-label">Legal Templates</div><div class="kpi-val">${k.legal_templates ?? 0}</div></div>
+            </div>
+
+            <div class="card" style="margin-bottom:18px;">
+              <div class="card-header">
+                <span class="card-title">Quick Actions</span>
+                <button class="btn btn-sm" onclick="window._nav('apps')">All Features ⊞</button>
+              </div>
+              <div class="card-body" style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="btn btn-primary" onclick="window._newDoc('Matter')">+ Matter</button>
+                <button class="btn btn-primary" onclick="window._newDoc('Case')">+ Case</button>
+                <button class="btn btn-primary" onclick="window._newDoc('File Movement')">+ File Movement</button>
+                <button class="btn btn-primary" onclick="window._newDoc('Customer Appointment')">+ Appointment</button>
+                <button class="btn" onclick="window._nav('scanner')">📷 Scan Camera</button>
+                <button class="btn" onclick="window._openAIDraft()">✨ AI Template</button>
+              </div>
+            </div>
+
+            <div class="two-col">
+              <div class="card">
+                <div class="card-header">
+                  <span class="card-title">Upcoming Hearings (7 Days)</span>
+                  <button class="btn btn-sm" onclick="window._openReport('Case Diary')">Case Diary</button>
+                </div>
+                <div class="table-wrap">
+                  <table>
+                    <thead><tr><th>Case</th><th>Court</th><th>Hearing</th><th>Status</th></tr></thead>
+                    <tbody>
+                      ${(data.upcoming_hearings || []).length ? data.upcoming_hearings.map(c => `
+                        <tr class="clickable" onclick="window._editDoc('Case', '${escapeHtml(c.name)}')">
+                          <td><strong>${escapeHtml(c.case_title || c.name)}</strong><div style="font-size:11.5px;color:var(--muted);">${escapeHtml(c.customer_name || '')}</div></td>
+                          <td>${escapeHtml(c.court || '-')}</td>
+                          <td>${escapeHtml(c.next_hearing_date || '-')}</td>
+                          <td>${statusBadge(c.status)}</td>
+                        </tr>
+                      `).join('') : '<tr><td colspan="4" style="color:var(--muted);text-align:center;">No hearings in the next 7 days.</td></tr>'}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <span class="card-title">Recent File Movements</span>
+                  <button class="btn btn-sm" onclick="window._openDt('File Movement')">View All</button>
+                </div>
+                <div class="table-wrap">
+                  <table>
+                    <thead><tr><th>ID</th><th>Giver → Receiver</th><th>Date</th><th>Status</th></tr></thead>
+                    <tbody>
+                      ${(data.recent_movements || []).length ? data.recent_movements.map(fm => `
+                        <tr class="clickable" onclick="window._editDoc('File Movement', '${escapeHtml(fm.name)}')">
+                          <td><strong>${escapeHtml(fm.name)}</strong></td>
+                          <td>${escapeHtml(fm.giver || '-')} → ${escapeHtml(fm.receiver || '-')}</td>
+                          <td>${escapeHtml(fm.movement_date || '-')}</td>
+                          <td>${statusBadge(fm.status)}</td>
+                        </tr>
+                      `).join('') : '<tr><td colspan="4" style="color:var(--muted);text-align:center;">No file movements recorded.</td></tr>'}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <div class="two-col" style="margin-top:16px;">
+              ${renderMiniChart('Matter Summary', charts.matter_summary, '#2563eb')}
+              ${renderMiniChart('Task Summary', charts.task_summary, '#10b981')}
+              ${renderMiniChart('Matter by Service', charts.matter_by_service, '#8b5cf6')}
+              ${renderMiniChart('Case by Courts', charts.case_by_courts, '#f59e0b')}
+            </div>
+          `;
+        } catch (err) {
+          main.innerHTML = `<div class="card"><div class="card-body" style="color:var(--danger);">${escapeHtml(err.message)}</div></div>`;
+        }
+      }
+
+      async function openDoctypeView(doctype, skipHash) {
+        stopCameraScanner();
+        if (document.getElementById('drawer-backdrop').classList.contains('open')) {
+          closeDrawer(true);
+        }
+        state.activeView = 'doctype';
+        state.activeDoctype = doctype;
+        state.searchQuery = '';
+        if (!skipHash) setHash('#/doctype/' + encodeURIComponent(doctype));
+        setActiveNavHighlight();
+        document.getElementById('page-title').textContent = doctype;
+        await loadDoctypeList();
+      }
+
+      async function loadDoctypeList(silent) {
+        const doctype = state.activeDoctype;
+        const main = document.getElementById('main-content');
+        if (!silent) {
+          main.innerHTML = '<div class="card"><div class="card-body">Loading ' + escapeHtml(doctype) + '...</div></div>';
+        }
+        try {
+          const res = await apiCall('casecentral.pwa.get_doctype_records', {
+            doctype,
+            search: state.searchQuery,
+            limit: 40
+          });
+          if (res.is_single) {
+            main.innerHTML = `<div class="card"><div class="card-header"><span class="card-title">${escapeHtml(doctype)}</span><button class="btn btn-primary btn-sm" onclick="window._editDoc('${escapeHtml(doctype)}', '${escapeHtml(doctype)}')">Edit Settings</button></div><div class="card-body"><p style="color:var(--muted);">Tap Edit Settings to configure ${escapeHtml(doctype)}.</p></div></div>`;
+            return;
+          }
+
+          const cols = res.columns || [];
+          const rows = res.records || [];
+          const isTpl = doctype === 'Legal Templates';
+          const hasCalendar = doctype === 'Case' || doctype === 'Customer Appointment';
+
+          const getListStatus = (r) => {
+            if (isTpl) {
+              if (r.related_doctype) return 'DocType Created';
+              if (r.template_file) return 'Ready for AI Studio';
+              return 'Draft / No File';
+            }
+            if (doctype === 'File Movement' && r.docstatus === 2) return 'Cancelled';
+            return r.status || '';
+          };
+
+          const mobileCardsHtml = rows.length ? rows.map(r => {
+            const titleVal = r[res.title_field] || r.name;
+            const rowStatus = getListStatus(r);
+            const metaLine = cols.filter(c => c.fieldname !== res.title_field && c.fieldname !== 'status')
+              .slice(0, 3)
+              .map(c => r[c.fieldname] ? `<span><strong>${escapeHtml(c.label)}:</strong> ${escapeHtml(r[c.fieldname])}</span>` : '')
+              .filter(Boolean).join('');
+            return `
+              <div class="mobile-record-card" onclick="window._editDoc('${escapeHtml(doctype)}', '${escapeHtml(r.name)}')">
+                <div class="mobile-record-top">
+                  <div>
+                    <div class="mobile-record-title">${escapeHtml(titleVal)}</div>
+                    <div style="font-size:11.5px;color:var(--muted);">${escapeHtml(r.name)}</div>
+                  </div>
+                  ${rowStatus ? statusBadge(rowStatus) : ''}
+                </div>
+                <div class="mobile-record-meta">${metaLine}</div>
+                ${isTpl && r.template_file ? `<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;" onclick="event.stopPropagation()">
+                  <button class="btn btn-sm btn-primary" onclick="window._openStudio('${escapeHtml(r.name)}')">✨ AI Studio</button>
+                  <a class="btn btn-sm" href="/api/method/casecentral.legal_documents.doctype.legal_templates.template_studio.download_jinja_template?legal_template_name=${encodeURIComponent(r.name)}">📥 .docx</a>
+                </div>` : ''}
+              </div>
+            `;
+          }).join('') : `<div class="card"><div class="card-body" style="text-align:center;color:var(--muted);">No ${escapeHtml(doctype)} records found.</div></div>`;
+
+          main.innerHTML = `
+            <div class="toolbar">
+              <input class="form-control search-box" id="dt-search-input" type="search" placeholder="Search ${escapeHtml(doctype)}..." value="${escapeHtml(state.searchQuery)}" />
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                ${isTpl ? `<button class="btn btn-accent" onclick="window._openAIDraft()">✨ Draft with AI</button>` : ''}
+                ${hasCalendar ? `<button class="btn" id="dt-calendar-btn">📅 Calendar</button>` : ''}
+                ${res.can_create ? `<button class="btn btn-primary" onclick="window._newDoc('${escapeHtml(doctype)}')">+ New</button>` : ''}
+                <a class="btn" href="/desk/${encodeURIComponent(doctype.toLowerCase().replace(/ /g, '-'))}" target="_blank">Desk</a>
+              </div>
+            </div>
+            <div id="dt-calendar-slot"></div>
+            <div class="card desktop-table-wrap">
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      ${cols.map(c => `<th>${escapeHtml(c.label)}</th>`).join('')}
+                      ${isTpl ? '<th>Actions</th>' : ''}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${rows.length ? rows.map(r => `
+                      <tr class="clickable" onclick="window._editDoc('${escapeHtml(doctype)}', '${escapeHtml(r.name)}')">
+                        <td><strong>${escapeHtml(r.name)}</strong></td>
+                        ${cols.map(c => `<td>${c.fieldname === 'status' ? statusBadge(getListStatus(r)) : escapeHtml(r[c.fieldname] ?? '-')}</td>`).join('')}
+                        ${isTpl ? `<td onclick="event.stopPropagation()">${r.template_file ? `
+                          <button class="btn btn-sm btn-primary" onclick="window._openStudio('${escapeHtml(r.name)}')">✨ AI Studio</button>
+                          <a class="btn btn-sm" href="/api/method/casecentral.legal_documents.doctype.legal_templates.template_studio.download_jinja_template?legal_template_name=${encodeURIComponent(r.name)}">📥 .docx</a>
+                        ` : statusBadge(getListStatus(r))}</td>` : ''}
+                      </tr>
+                    `).join('') : `<tr><td colspan="${cols.length + (isTpl ? 2 : 1)}" style="text-align:center;color:var(--muted);padding:24px;">No ${escapeHtml(doctype)} records found.</td></tr>`}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="mobile-cards">${mobileCardsHtml}</div>
+          `;
+
+          const calBtn = document.getElementById('dt-calendar-btn');
+          if (calBtn) {
+            calBtn.addEventListener('click', async () => {
+              const slot = document.getElementById('dt-calendar-slot');
+              if (!slot) return;
+              if (slot.innerHTML.trim()) { slot.innerHTML = ''; return; }
+              slot.innerHTML = '<div class="card" style="margin-bottom:14px;"><div class="card-body">Loading calendar events (next 30 days)...</div></div>';
+              try {
+                const now = new Date();
+                const startStr = now.toISOString().slice(0, 10);
+                const endDt = new Date(now.getTime() + 30 * 86400000);
+                const endStr = endDt.toISOString().slice(0, 10);
+                const events = await apiCall('casecentral.pwa.get_pwa_calendar_events', { doctype, start: startStr, end: endStr });
+                slot.innerHTML = `
+                  <div class="card" style="margin-bottom:14px;">
+                    <div class="card-header"><span class="card-title">📅 ${escapeHtml(doctype)} Calendar (${startStr} → ${endStr})</span><button class="btn btn-sm" onclick="document.getElementById('dt-calendar-slot').innerHTML=''">Close</button></div>
+                    <div class="card-body">
+                      ${(events && events.length) ? events.map(ev => `
+                        <div class="clickable" style="padding:8px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;" onclick="window._editDoc('${escapeHtml(doctype)}', '${escapeHtml(ev.name)}')">
+                          <div>
+                            <strong>${escapeHtml((ev.title || ev.name || '').replace(/\r/g, ' — '))}</strong>
+                            <div style="font-size:11.5px;color:var(--muted);">${escapeHtml(ev.next_hearing_date || ev.appointment_datetime || ev.start || '')}</div>
+                          </div>
+                          ${ev.status ? statusBadge(ev.status) : ''}
+                        </div>
+                      `).join('') : '<div style="color:var(--muted);font-size:12.5px;">No upcoming events in the next 30 days.</div>'}
+                    </div>
+                  </div>
+                `;
+              } catch (err) {
+                slot.innerHTML = `<div class="card" style="margin-bottom:14px;"><div class="card-body" style="color:var(--danger);">${escapeHtml(err.message)}</div></div>`;
+              }
+            });
+          }
+
+          const searchInput = document.getElementById('dt-search-input');
+          let t;
+          searchInput.addEventListener('input', (e) => {
+            state.searchQuery = e.target.value;
+            clearTimeout(t);
+            t = setTimeout(() => loadDoctypeList(), 300);
+          });
+        } catch (err) {
+          main.innerHTML = `<div class="card"><div class="card-body" style="color:var(--danger);">${escapeHtml(err.message)}</div></div>`;
+        }
+      }
+
+      // Reusable Searchable Link Dropdown Widget
+      function wireLinkPickers(container, linkFields, getDynamicFilter) {
+        linkFields.forEach(lf => {
+          const wrap = container.querySelector(`[data-link-wrap="${CSS.escape(lf.fieldname)}"]`);
+          if (!wrap) return;
+          const inp = wrap.querySelector(`[data-field="${CSS.escape(lf.fieldname)}"]`);
+          const dd = wrap.querySelector('.link-dropdown');
+          const caret = wrap.querySelector('.link-picker-caret');
+          if (!inp || !dd || inp.disabled) return;
+
+          let timer;
+          async function loadAndShow(txt) {
+            dd.innerHTML = '<div class="link-option" style="color:var(--muted);">Loading...</div>';
+            dd.classList.add('open');
+            try {
+              let opts;
+              const dyn = typeof getDynamicFilter === 'function' ? getDynamicFilter(lf.fieldname, lf.targetDoctype) : null;
+              if (dyn && dyn.customMethod) {
+                opts = await apiCall(dyn.customMethod, { ...(dyn.args || {}), txt: txt || '' });
+              } else {
+                const callArgs = { doctype: lf.targetDoctype, txt: txt || '' };
+                if (dyn && dyn.filters) callArgs.filters = JSON.stringify(dyn.filters);
+                opts = await apiCall('casecentral.pwa.search_link_options', callArgs);
+              }
+              if (!opts || !opts.length) {
+                dd.innerHTML = '<div class="link-option" style="color:var(--muted);">No matching records</div>';
+                return;
+              }
+              dd.innerHTML = opts.map(o => `
+                <div class="link-option" data-val="${escapeHtml(o.value)}">
+                  <div style="font-weight:600;">${escapeHtml(o.value)}</div>
+                  ${o.label && o.label !== o.value ? `<div class="link-option-sub">${escapeHtml(o.label)}</div>` : ''}
+                </div>
+              `).join('');
+              dd.querySelectorAll('.link-option[data-val]').forEach(optEl => {
+                optEl.addEventListener('mousedown', (e) => {
+                  e.preventDefault();
+                  inp.value = optEl.getAttribute('data-val');
+                  dd.classList.remove('open');
+                  inp.dispatchEvent(new Event('change', { bubbles: true }));
+                });
+                optEl.addEventListener('click', () => {
+                  inp.value = optEl.getAttribute('data-val');
+                  dd.classList.remove('open');
+                  inp.dispatchEvent(new Event('change', { bubbles: true }));
+                });
+              });
+            } catch (_) {
+              dd.classList.remove('open');
+            }
+          }
+
+          inp.addEventListener('focus', () => loadAndShow(inp.value));
+          inp.addEventListener('input', () => {
+            clearTimeout(timer);
+            timer = setTimeout(() => loadAndShow(inp.value), 220);
+          });
+          if (caret) {
+            caret.addEventListener('click', (e) => {
+              e.preventDefault();
+              if (dd.classList.contains('open')) dd.classList.remove('open');
+              else loadAndShow('');
+            });
+          }
+          document.addEventListener('click', (e) => {
+            if (!wrap.contains(e.target)) dd.classList.remove('open');
+          });
+        });
+      }
+
+      async function openDocDrawer(doctype, name) {
+        stopCameraScanner();
+        const backdrop = document.getElementById('drawer-backdrop');
+        const body = document.getElementById('drawer-body');
+        const footer = document.getElementById('drawer-footer');
+        document.getElementById('drawer-title').textContent = name ? `${doctype}: ${name}` : `New ${doctype}`;
+        document.getElementById('drawer-sub').textContent = name ? 'View & Edit Record' : 'Create Record';
+        body.innerHTML = '<p style="color:var(--muted);">Loading form...</p>';
+        footer.innerHTML = '';
+        if (!backdrop.classList.contains('open')) {
+          history.pushState({ ccDrawer: true, hash: window.location.hash || '#/overview' }, '', window.location.href);
+        }
+        backdrop.classList.add('open');
+
+        try {
+          const meta = await apiCall('casecentral.pwa.get_doctype_meta_and_doc', { doctype, name });
+          const doc = meta.doc || {};
+          const linkFields = [];
+          const attachFields = [];
+
+          const pad2 = (n) => String(n).padStart(2, '0');
+          const formatTodayFrappe = () => {
+            const d = new Date();
+            return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+          };
+          const formatNowFrappe = () => {
+            const d = new Date();
+            return `${formatTodayFrappe()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+          };
+          const toDatetimeLocalVal = (v) => {
+            if (!v) return '';
+            const s = String(v).trim().replace(' ', 'T');
+            return s.length >= 16 ? s.slice(0, 16) : s;
+          };
+          const fromDatetimeLocalVal = (v) => {
+            if (!v) return '';
+            const s = String(v).trim().replace('T', ' ');
+            return s.length === 16 ? `${s}:00` : s;
+          };
+
+          const docState = { ...doc };
+          let currentSectionDep = '';
+
+          const formHtml = meta.fields.map(df => {
+            if (df.fieldtype === 'Section Break' || df.fieldtype === 'Tab Break') {
+              currentSectionDep = df.depends_on || '';
+              return `<div data-field-wrap="${escapeHtml(df.fieldname)}" data-dep-expr="${escapeHtml(df.depends_on || '')}" style="font-size:12px;font-weight:700;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--border);padding:10px 0 4px;margin:14px 0 10px;">${escapeHtml(df.label)}</div>`;
+            }
+            if (df.fieldtype === 'Column Break') return '';
+
+            let val = doc[df.fieldname] !== undefined && doc[df.fieldname] !== null && doc[df.fieldname] !== ''
+              ? doc[df.fieldname]
+              : (df.default === 'Now'
+                  ? (df.fieldtype === 'Date' ? formatTodayFrappe() : formatNowFrappe())
+                  : (df.default === 'Today' ? formatTodayFrappe() : (df.default || '')));
+            docState[df.fieldname] = val;
+
+            const reqMark = df.reqd ? ' <span style="color:var(--danger);">*</span>' : '';
+            const isLockedBySubmit = meta.is_submittable && name && (doc.docstatus === 2 || (doc.docstatus === 1 && !df.allow_on_submit));
+            const baseReadOnly = Boolean(df.read_only || isLockedBySubmit);
+            const roAttr = baseReadOnly ? 'disabled' : '';
+            const depAttrs = `data-field-wrap="${escapeHtml(df.fieldname)}" data-dep-expr="${escapeHtml(df.depends_on || '')}" data-sec-dep-expr="${escapeHtml(currentSectionDep)}" data-ro-dep-expr="${escapeHtml(df.read_only_depends_on || '')}" data-base-ro="${baseReadOnly ? '1' : '0'}"`;
+
+            if (df.fieldtype === 'Check') {
+              return `
+                <div class="form-group" ${depAttrs} style="display:flex;align-items:center;gap:10px;min-height:36px;">
+                  <input type="checkbox" style="width:20px;height:20px;" data-field="${escapeHtml(df.fieldname)}" ${val ? 'checked' : ''} ${roAttr} />
+                  <label class="form-label" style="margin:0;">${escapeHtml(df.label)}</label>
+                </div>
+              `;
+            }
+            if (df.fieldtype === 'Select') {
+              const opts = String(df.options || '').split('\n').map(o => `<option value="${escapeHtml(o)}" ${o === val ? 'selected' : ''}>${escapeHtml(o || '-- Select --')}</option>`).join('');
+              return `<div class="form-group" ${depAttrs}><label class="form-label">${escapeHtml(df.label)}${reqMark}</label><select class="form-control" data-field="${escapeHtml(df.fieldname)}" ${roAttr}>${opts}</select></div>`;
+            }
+            if (['Small Text', 'Text', 'Long Text', 'Text Editor'].includes(df.fieldtype)) {
+              return `<div class="form-group" ${depAttrs}><label class="form-label">${escapeHtml(df.label)}${reqMark}</label><textarea class="form-control" rows="3" data-field="${escapeHtml(df.fieldname)}" ${roAttr}>${escapeHtml(String(val).replace(/<[^>]+>/g, ''))}</textarea></div>`;
+            }
+            if (df.fieldtype === 'Link' && df.options) {
+              linkFields.push({ fieldname: df.fieldname, targetDoctype: df.options });
+              return `
+                <div class="form-group" ${depAttrs}>
+                  <label class="form-label">${escapeHtml(df.label)} <span style="color:var(--muted);font-weight:400;">(${escapeHtml(df.options)})</span>${reqMark}</label>
+                  <div class="link-picker-wrap" data-link-wrap="${escapeHtml(df.fieldname)}">
+                    <input class="form-control link-picker-input" type="text" data-field="${escapeHtml(df.fieldname)}" value="${escapeHtml(val)}" ${roAttr} placeholder="Tap to select ${escapeHtml(df.options)}..." autocomplete="off" />
+                    <button type="button" class="link-picker-caret" ${roAttr} title="Show options">▾</button>
+                    <div class="link-dropdown"></div>
+                  </div>
+                </div>
+              `;
+            }
+            if (df.fieldtype === 'Attach' || df.fieldtype === 'Attach Image') {
+              attachFields.push(df.fieldname);
+              return `
+                <div class="form-group" ${depAttrs}>
+                  <label class="form-label">${escapeHtml(df.label)}${reqMark}</label>
+                  <div style="display:flex;gap:8px;align-items:center;">
+                    <input class="form-control" type="text" data-field="${escapeHtml(df.fieldname)}" value="${escapeHtml(val)}" ${roAttr} placeholder="File URL or tap Upload" />
+                    ${!baseReadOnly ? `<label class="btn btn-sm btn-primary" style="margin:0;cursor:pointer;">📎 Upload<input type="file" data-upload-for="${escapeHtml(df.fieldname)}" style="display:none;" /></label>` : ''}
+                  </div>
+                </div>
+              `;
+            }
+            if (df.fieldtype === 'Barcode' || df.options === 'Barcode') {
+              return `
+                <div class="form-group" ${depAttrs}>
+                  <label class="form-label">${escapeHtml(df.label)}${reqMark}</label>
+                  <div style="display:flex;gap:8px;">
+                    <input class="form-control" type="text" data-field="${escapeHtml(df.fieldname)}" data-barcode-field="1" value="${escapeHtml(val)}" ${roAttr} placeholder="Scan or enter Case No / Matter / Barcode" />
+                    <button type="button" class="btn btn-sm" data-scan-add="${escapeHtml(df.fieldname)}" ${roAttr}>+ Add</button>
+                    <button type="button" class="btn btn-accent btn-sm" data-scan-cam="${escapeHtml(df.fieldname)}" onclick="window._scanIntoField('${escapeHtml(df.fieldname)}')" ${roAttr}>📷 Scan</button>
+                  </div>
+                </div>
+              `;
+            }
+            if (df.fieldtype === 'Datetime') {
+              return `<div class="form-group" ${depAttrs}><label class="form-label">${escapeHtml(df.label)}${reqMark}</label><input class="form-control" type="datetime-local" data-fieldtype="Datetime" data-field="${escapeHtml(df.fieldname)}" value="${escapeHtml(toDatetimeLocalVal(val))}" ${roAttr} /></div>`;
+            }
+            const inputType = df.fieldtype === 'Date' ? 'date' : (df.fieldtype === 'Time' ? 'time' : (['Int', 'Float', 'Currency', 'Percent'].includes(df.fieldtype) ? 'number' : 'text'));
+            return `<div class="form-group" ${depAttrs}><label class="form-label">${escapeHtml(df.label)}${reqMark}</label><input class="form-control" type="${inputType}" step="any" data-field="${escapeHtml(df.fieldname)}" value="${escapeHtml(val)}" ${roAttr} /></div>`;
+          }).join('');
+
+          const childState = {};
+          (meta.child_tables || []).forEach(ct => {
+            childState[ct.fieldname] = (ct.rows || []).map(r => ({ ...r }));
+          });
+
+          function getLiveDocSnapshot() {
+            const snap = { ...docState, docstatus: doc.docstatus || 0 };
+            body.querySelectorAll('[data-field]').forEach(inp => {
+              const fn = inp.getAttribute('data-field');
+              if (inp.type === 'checkbox') snap[fn] = inp.checked ? 1 : 0;
+              else if (inp.getAttribute('data-fieldtype') === 'Datetime') snap[fn] = fromDatetimeLocalVal(inp.value);
+              else snap[fn] = inp.value;
+            });
+            Object.keys(childState).forEach(ctFn => { snap[ctFn] = childState[ctFn] || []; });
+            return snap;
+          }
+
+          function evalDependsOn(expr, liveDoc) {
+            if (!expr || !String(expr).trim()) return true;
+            const s = String(expr).trim();
+            try {
+              if (s.startsWith('eval:')) {
+                const fn = new Function('doc', `return Boolean(${s.slice(5)});`);
+                return fn(liveDoc);
+              }
+              return Boolean(liveDoc[s]);
+            } catch (e) {
+              return true;
+            }
+          }
+
+          function canEditChildTable(ct, liveDoc) {
+            if (!meta.can_write || ct.read_only) return false;
+            if (ct.read_only_depends_on && evalDependsOn(ct.read_only_depends_on, liveDoc)) return false;
+            if (!meta.is_submittable || !name || (doc.docstatus || 0) === 0) return true;
+            return (doc.docstatus === 1 && Boolean(ct.allow_on_submit));
+          }
+
+          function renderChildTablesHtml() {
+            if (!meta.child_tables || !meta.child_tables.length) return '';
+            const liveDoc = getLiveDocSnapshot();
+            return meta.child_tables.map(ct => {
+              const visible = evalDependsOn(ct.depends_on, liveDoc);
+              if (!visible) return '';
+              const rows = childState[ct.fieldname] || [];
+              const editable = canEditChildTable(ct, liveDoc);
+              return `
+                <div style="margin-top:16px;border:1px solid var(--border);border-radius:10px;overflow:hidden;" data-ct-wrap="${escapeHtml(ct.fieldname)}">
+                  <div style="padding:10px 12px;background:var(--surface-2);font-size:12.5px;font-weight:700;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+                    <span>${escapeHtml(ct.label)} (${rows.length})</span>
+                    ${editable ? `<button type="button" class="btn btn-sm btn-accent" onclick="window._ctAddRow('${escapeHtml(ct.fieldname)}')">+ Add Row</button>` : ''}
+                  </div>
+                  <div class="table-wrap">
+                    <table>
+                      <thead><tr>${ct.columns.map(c => `<th>${escapeHtml(c.label)}</th>`).join('')}${editable ? '<th></th>' : ''}</tr></thead>
+                      <tbody>
+                        ${rows.length ? rows.map((r, rIdx) => `
+                          <tr>
+                            ${ct.columns.map(c => `<td>${editable
+                              ? `<input class="form-control ct-cell-inp" style="min-height:34px;padding:4px 8px;font-size:13px;" data-ct="${escapeHtml(ct.fieldname)}" data-ridx="${rIdx}" data-cfield="${escapeHtml(c.fieldname)}" value="${escapeHtml(r[c.fieldname] ?? '')}" />`
+                              : escapeHtml(r[c.fieldname] ?? '-')
+                            }</td>`).join('')}
+                            ${editable ? `<td><button type="button" class="btn btn-sm btn-danger" onclick="window._ctDelRow('${escapeHtml(ct.fieldname)}', ${rIdx})">✕</button></td>` : ''}
+                          </tr>
+                        `).join('') : `<tr><td colspan="${ct.columns.length + (editable ? 1 : 0)}" style="color:var(--muted);text-align:center;">No rows</td></tr>`}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              `;
+            }).join('');
+          }
+
+          let connectedHtml = '';
+          if (meta.connected && meta.connected.length && name) {
+            connectedHtml = `
+              <div style="margin-top:16px;border:1px solid var(--border);border-radius:10px;padding:12px;background:var(--surface-2);">
+                <div style="font-size:12.5px;font-weight:700;margin-bottom:10px;">Connected Records</div>
+                ${meta.connected.map(conn => `
+                  <div style="margin-bottom:10px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+                      <span style="font-size:12px;font-weight:600;color:var(--muted);">${escapeHtml(conn.doctype)} (${conn.items.length})</span>
+                      ${conn.can_create ? `<button type="button" class="btn btn-sm" onclick="window._newDocWithDefaults('${escapeHtml(conn.doctype)}', { '${escapeHtml(conn.fieldname)}': '${escapeHtml(name)}' })">+ New ${escapeHtml(conn.doctype)}</button>` : ''}
+                    </div>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                      ${conn.items.length ? conn.items.map(id => `<button type="button" class="btn btn-sm btn-accent" onclick="window._editDoc('${escapeHtml(conn.doctype)}', '${escapeHtml(id)}')">${escapeHtml(id)}</button>`).join('') : `<span style="font-size:11.5px;color:var(--muted);">None yet</span>`}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            `;
+          }
+
+          let actionsBanner = '';
+          if (doctype === 'Legal Templates' && name) {
+            actionsBanner = `
+              <div style="background:var(--accent-soft);border:1px solid #bfdbfe;border-radius:10px;padding:12px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <div style="font-size:12.5px;font-weight:700;color:#1e40af;">Legal Template & DocType Actions</div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  ${doc.template_file ? `<button type="button" class="btn btn-primary btn-sm" onclick="window._openStudio('${escapeHtml(name)}')">✨ AI Template Studio</button>` : ''}
+                  ${doc.template_file ? `<a class="btn btn-sm" href="/api/method/casecentral.legal_documents.doctype.legal_templates.template_studio.download_jinja_template?legal_template_name=${encodeURIComponent(name)}">📥 .docx</a>` : ''}
+                  ${doc.related_doctype
+                    ? `<button type="button" class="btn btn-accent btn-sm" onclick="window._openDt('${escapeHtml(doc.related_doctype)}')">📂 Open ${escapeHtml(doc.related_doctype)}</button>`
+                    : (doc.template_file ? `<button type="button" class="btn btn-accent btn-sm" onclick="window._createLegacyDoctype('${escapeHtml(name)}')">⚡ Create DocType</button>` : '')}
+                </div>
+              </div>
+            `;
+          } else if (doctype === 'File Movement' && name && doc.docstatus === 1) {
+            actionsBanner = `
+              <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <div style="font-size:12.5px;font-weight:700;">File Movement Actions (${statusBadge(doc.status || '')})</div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  ${!doc.has_incoming && doc.status !== 'Received' && doc.status !== 'Cancelled' ? `<button type="button" class="btn btn-accent btn-sm" onclick="window._fmAction('${escapeHtml(name)}', 'create_incoming')">Create Incoming</button>` : ''}
+                  ${doc.has_incoming && doc.status !== 'Cancelled' ? `<button type="button" class="btn btn-danger btn-sm" onclick="window._fmAction('${escapeHtml(name)}', 'cancel_incoming')">Cancel Incoming</button>` : ''}
+                  ${doc.has_incoming && doc.status === 'Missing Files' ? `<button type="button" class="btn btn-primary btn-sm" onclick="window._fmReturnMissing('${escapeHtml(name)}')">Return Missing Files</button>` : ''}
+                </div>
+              </div>
+            `;
+          } else if (doctype === 'Legal Notice' && name && doc.docstatus === 1) {
+            actionsBanner = `
+              <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <div style="font-size:12.5px;font-weight:700;">Legal Notice Actions</div>
+                <button type="button" class="btn btn-accent btn-sm" onclick="window._createPostalOrders('${escapeHtml(name)}')">Create Postal Orders</button>
+              </div>
+            `;
+          } else if (doctype === 'Matter' && name) {
+            actionsBanner = `
+              <div id="matter-billing-bar" style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <div style="font-size:12.5px;font-weight:700;">Matter Billing Summary</div>
+                <div id="matter-billing-pills" style="display:flex;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted);">Loading billing...</div>
+              </div>
+            `;
+          } else if (doctype === 'Customer Appointment') {
+            actionsBanner = `
+              <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <div>
+                  <div style="font-size:12.5px;font-weight:700;">Appointment Actions</div>
+                  ${doc.google_meet_link ? `<a href="${escapeHtml(doc.google_meet_link)}" target="_blank" style="font-size:11.5px;color:var(--accent);">🎥 Join Google Meet</a>` : ''}
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  ${(!name || doc.status === 'Open' || doc.status === 'Scheduled') ? `<button type="button" class="btn btn-sm" onclick="window._openApptAvailability()">🗓 ${name ? 'Reschedule' : 'Check Availability'}</button>` : ''}
+                  ${name && (doc.status === 'Open' || doc.status === 'Scheduled') ? `<button type="button" class="btn btn-primary btn-sm" onclick="window._apptStart('${escapeHtml(name)}')">▶ Start (Timesheet)</button>` : ''}
+                  ${name && (doc.status === 'Open' || doc.status === 'Scheduled') ? `<button type="button" class="btn btn-danger btn-sm" onclick="window._apptCancel('${escapeHtml(name)}')">Cancel</button>` : ''}
+                </div>
+              </div>
+            `;
+          } else if (doctype === 'Lawyer Schedule') {
+            actionsBanner = `
+              <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <div style="font-size:12.5px;font-weight:700;">Schedule Time Slots</div>
+                <button type="button" class="btn btn-accent btn-sm" onclick="window._openTimeSlotsModal()">+ Add Time Slots</button>
+              </div>
+            `;
+          } else if (doctype === 'Legal Service Entry' && doc.invoiced) {
+            actionsBanner = `
+              <div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:10px;padding:10px 12px;margin-bottom:16px;font-size:12.5px;font-weight:600;color:#92400e;">
+                This Legal Service Entry is already invoiced and locked.
+              </div>
+            `;
+          } else if (doctype === 'Book') {
+            actionsBanner = `
+              <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <div style="font-size:12.5px;font-weight:700;">Library Book Actions</div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-sm" onclick="window._fetchBookByIsbn()">🔍 Fetch by ISBN</button>
+                  ${name && doc.status === 'Available' ? `<button type="button" class="btn btn-primary btn-sm" onclick="window._newDocWithDefaults('Lend Book', {book_id: '${escapeHtml(name)}'})">Lend Book</button>` : ''}
+                </div>
+              </div>
+            `;
+          } else if (doctype === 'Sales Invoice') {
+            actionsBanner = `
+              <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <div style="font-size:12.5px;font-weight:700;">Matter Billing</div>
+                <button type="button" class="btn btn-accent btn-sm" onclick="window._fetchInvoiceServices('${escapeHtml(name || '')}')">Fetch Legal Services</button>
+              </div>
+            `;
+          }
+
+          let templatesBanner = '';
+          if (meta.linked_templates && meta.linked_templates.length && name) {
+            const tplOptions = meta.linked_templates.map(t => `<option value="${escapeHtml(t.name)}">${escapeHtml(t.template_name || t.name)}</option>`).join('');
+            templatesBanner = `
+              <div style="background:#0f172a;color:#fff;border-radius:10px;padding:12px 14px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                <div>
+                  <div style="font-size:12.5px;font-weight:700;">Legal Document Template Ready</div>
+                  <div style="font-size:11px;color:#94a3b8;">Generate populated Word (.docx) agreement</div>
+                </div>
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                  ${meta.linked_templates.length > 1 ? `<select id="pwa-tpl-select" class="form-control" style="min-height:34px;padding:4px 8px;font-size:12.5px;width:auto;">${tplOptions}</select>` : ''}
+                  <button type="button" class="btn btn-accent btn-sm" id="pwa-gen-doc-btn">📄 Generate Document</button>
+                </div>
+              </div>
+            `;
+          }
+
+          body.innerHTML = actionsBanner + templatesBanner + `<div id="drawer-camera-slot"></div><form id="pwa-doc-form">${formHtml}</form><div id="drawer-child-tables">${renderChildTablesHtml()}</div>` + connectedHtml;
+
+          function applyDependsOnVisibility() {
+            const liveDoc = getLiveDocSnapshot();
+            body.querySelectorAll('[data-field-wrap]').forEach(wrap => {
+              const secExpr = wrap.getAttribute('data-sec-dep-expr') || '';
+              const depExpr = wrap.getAttribute('data-dep-expr') || '';
+              const visible = evalDependsOn(secExpr, liveDoc) && evalDependsOn(depExpr, liveDoc);
+              wrap.style.display = visible ? '' : 'none';
+
+              const roExpr = wrap.getAttribute('data-ro-dep-expr') || '';
+              const baseRo = wrap.getAttribute('data-base-ro') === '1';
+              const isRo = baseRo || (roExpr ? evalDependsOn(roExpr, liveDoc) : false);
+              wrap.querySelectorAll('input, select, textarea, button').forEach(el => {
+                el.disabled = isRo;
+              });
+            });
+          }
+
+          function refreshChildTables() {
+            const wrap = document.getElementById('drawer-child-tables');
+            if (wrap) {
+              wrap.innerHTML = renderChildTablesHtml();
+              bindChildTableInputs();
+            }
+          }
+
+          function bindChildTableInputs() {
+            body.querySelectorAll('.ct-cell-inp').forEach(inp => {
+              inp.addEventListener('input', () => {
+                const ctFn = inp.getAttribute('data-ct');
+                const rIdx = parseInt(inp.getAttribute('data-ridx'), 10);
+                const cFn = inp.getAttribute('data-cfield');
+                if (childState[ctFn] && childState[ctFn][rIdx]) {
+                  childState[ctFn][rIdx][cFn] = inp.value;
+                }
+              });
+              if (doctype === 'File Movement') {
+                inp.addEventListener('change', async () => {
+                  const ctFn = inp.getAttribute('data-ct');
+                  const rIdx = parseInt(inp.getAttribute('data-ridx'), 10);
+                  const cFn = inp.getAttribute('data-cfield');
+                  const val = (inp.value || '').trim();
+                  if (!val || !['matter', 'case', 'barcode'].includes(cFn)) return;
+                  try {
+                    const info = await apiCall('casecentral.pwa.file_movement_pwa_action', { name: name || '', action: 'scan', items: val });
+                    if (info && info.type !== 'not_found' && childState[ctFn] && childState[ctFn][rIdx]) {
+                      if (ctFn === 'outgoing_files' && info.taken_away) {
+                        showToast(`Warning: ${info.case_name || info.matter || val} is already Taken Away`, true);
+                      }
+                      const row = childState[ctFn][rIdx];
+                      if (info.matter) row.matter = info.matter;
+                      if (info.case_name) row.case = info.case_name;
+                      else if (Array.isArray(info.cases) && info.cases.length === 1) {
+                        row.case = info.cases[0].case || info.cases[0].name || row.case;
+                        row.barcode = info.cases[0].barcode || row.barcode;
+                      }
+                      if (info.barcode) row.barcode = info.barcode;
+                      refreshChildTables();
+                    }
+                  } catch (_) {}
+                });
+              }
+            });
+          }
+          bindChildTableInputs();
+          applyDependsOnVisibility();
+
+          body.querySelectorAll('[data-field]').forEach(inp => {
+            const onFieldEdit = () => {
+              applyDependsOnVisibility();
+              const fn = inp.getAttribute('data-field');
+              if (meta.child_tables && meta.child_tables.some(ct => (ct.depends_on || '').includes(fn))) {
+                refreshChildTables();
+              }
+            };
+            inp.addEventListener('change', onFieldEdit);
+            if (inp.tagName === 'INPUT' && inp.type !== 'checkbox') {
+              inp.addEventListener('input', applyDependsOnVisibility);
+            }
+          });
+
+          // Wire fetch_from auto-population when Link fields change
+          const fetchMap = {};
+          meta.fields.forEach(df => {
+            if (df.fetch_from && String(df.fetch_from).includes('.')) {
+              const [srcField, remoteField] = String(df.fetch_from).split('.', 2);
+              if (!fetchMap[srcField]) fetchMap[srcField] = [];
+              fetchMap[srcField].push({ targetField: df.fieldname, remoteField, fieldtype: df.fieldtype });
+            }
+          });
+          Object.keys(fetchMap).forEach(srcField => {
+            const srcDef = meta.fields.find(f => f.fieldname === srcField);
+            const srcInp = body.querySelector(`[data-field="${CSS.escape(srcField)}"]`);
+            if (!srcDef || !srcDef.options || !srcInp) return;
+            const runFetch = async () => {
+              const linkVal = (srcInp.value || '').trim();
+              if (!linkVal) return;
+              try {
+                const targets = fetchMap[srcField];
+                const remoteFields = targets.map(t => t.remoteField);
+                const res = await apiCall('frappe.client.get_value', {
+                  doctype: srcDef.options,
+                  filters: linkVal,
+                  fieldname: remoteFields,
+                });
+                if (res) {
+                  targets.forEach(t => {
+                    const tInp = body.querySelector(`[data-field="${CSS.escape(t.targetField)}"]`);
+                    if (tInp && res[t.remoteField] !== undefined && res[t.remoteField] !== null) {
+                      if (tInp.type === 'checkbox') tInp.checked = Boolean(res[t.remoteField]);
+                      else if (t.fieldtype === 'Datetime') tInp.value = toDatetimeLocalVal(res[t.remoteField]);
+                      else tInp.value = res[t.remoteField];
+                    }
+                  });
+                  applyDependsOnVisibility();
+                }
+              } catch (e) { /* silent if partial typing */ }
+            };
+            srcInp.addEventListener('change', runFetch);
+          });
+
+          // File Movement / Barcode lookup into child tables
+          async function handleDrawerBarcodeScan(fieldname, rawCode) {
+            const code = String(rawCode || '').trim();
+            if (!code) return;
+            const inp = body.querySelector(`[data-field="${CSS.escape(fieldname)}"]`);
+            if (doctype !== 'File Movement') {
+              if (inp) inp.value = code;
+              showToast('Scanned: ' + code);
+              return;
+            }
+            const liveDoc = getLiveDocSnapshot();
+            const isIncoming = Boolean((doc.docstatus || 0) === 1 && liveDoc.has_incoming);
+            const targetTable = isIncoming ? 'incoming_files' : 'outgoing_files';
+
+            const addCaseRow = (rowObj) => {
+              if (!childState[targetTable]) childState[targetTable] = [];
+              const exists = childState[targetTable].some(r =>
+                (rowObj.case && r.case === rowObj.case) || (rowObj.barcode && r.barcode === rowObj.barcode)
+              );
+              if (exists) {
+                showToast(`Already in ${isIncoming ? 'Incoming' : 'Outgoing'} Files`);
+                return;
+              }
+              childState[targetTable].push({
+                matter: rowObj.matter || '',
+                case: rowObj.case || '',
+                barcode: rowObj.barcode || code,
+              });
+              refreshChildTables();
+              applyDependsOnVisibility();
+              if (inp) inp.value = '';
+              showToast(`Added ${rowObj.case || rowObj.matter || code} to ${isIncoming ? 'Incoming' : 'Outgoing'} Files`);
+            };
+
+            try {
+              const res = await apiCall('casecentral.pwa.file_movement_pwa_action', {
+                name: name || '',
+                action: 'scan',
+                items: code,
+              });
+              if (!res || res.type === 'not_found') {
+                showToast(`No Matter or Case found for: ${code}`, true);
+                return;
+              }
+              if (!isIncoming && res.taken_away) {
+                const info = res.taken_away_info ? ` (${res.taken_away_info})` : '';
+                if (!confirm(`Warning: This file is already Taken Away${info}. Add anyway?`)) return;
+              }
+              if (res.type === 'matter' && Array.isArray(res.cases) && res.cases.length > 1) {
+                const slot = document.getElementById('drawer-camera-slot');
+                if (slot) {
+                  slot.innerHTML = `
+                    <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:14px;">
+                      <div style="font-size:12.5px;font-weight:700;margin-bottom:8px;">Select Case from Matter ${escapeHtml(res.matter || code)}</div>
+                      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                        ${res.cases.map((c, idx) => `<button type="button" class="btn btn-sm btn-accent" data-pick-case="${idx}">${escapeHtml(c.case || c.name || '')}</button>`).join('')}
+                        <button type="button" class="btn btn-sm btn-primary" data-pick-all="1">+ Add All (${res.cases.length})</button>
+                        <button type="button" class="btn btn-sm" onclick="document.getElementById('drawer-camera-slot').innerHTML=''">Cancel</button>
+                      </div>
+                    </div>
+                  `;
+                  slot.querySelectorAll('[data-pick-case]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                      const c = res.cases[parseInt(btn.getAttribute('data-pick-case'), 10)];
+                      addCaseRow({ matter: res.matter || c.matter, case: c.case || c.name, barcode: c.barcode || res.barcode || code });
+                      slot.innerHTML = '';
+                    });
+                  });
+                  const allBtn = slot.querySelector('[data-pick-all]');
+                  if (allBtn) {
+                    allBtn.addEventListener('click', () => {
+                      res.cases.forEach(c => addCaseRow({ matter: res.matter || c.matter, case: c.case || c.name, barcode: c.barcode || res.barcode || code }));
+                      slot.innerHTML = '';
+                    });
+                  }
+                  return;
+                }
+              }
+              if (res.type === 'matter' && Array.isArray(res.cases) && res.cases.length === 1) {
+                const c = res.cases[0];
+                addCaseRow({ matter: res.matter || c.matter, case: c.case || c.name, barcode: c.barcode || res.barcode || code });
+                return;
+              }
+              addCaseRow({
+                matter: res.matter || '',
+                case: res.case_name || '',
+                barcode: res.barcode || code,
+              });
+            } catch (err) {
+              showToast(err.message, true);
+            }
+          }
+          window._drawerBarcodeScan = handleDrawerBarcodeScan;
+
+          body.querySelectorAll('[data-barcode-field]').forEach(bInp => {
+            const fn = bInp.getAttribute('data-field');
+            bInp.addEventListener('keydown', (e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                handleDrawerBarcodeScan(fn, bInp.value);
+              }
+            });
+            const addBtn = body.querySelector(`[data-scan-add="${CSS.escape(fn)}"]`);
+            if (addBtn) {
+              addBtn.addEventListener('click', () => handleDrawerBarcodeScan(fn, bInp.value));
+            }
+          });
+
+          const genDocBtn = document.getElementById('pwa-gen-doc-btn');
+          if (genDocBtn && meta.linked_templates && meta.linked_templates.length) {
+            genDocBtn.addEventListener('click', () => {
+              const sel = document.getElementById('pwa-tpl-select');
+              const tplName = sel ? sel.value : meta.linked_templates[0].name;
+              const url = `/api/method/casecentral.legal_documents.doctype.legal_templates.legal_templates.generate_document?doctype=${encodeURIComponent(doctype)}&docname=${encodeURIComponent(name)}&legal_template_name=${encodeURIComponent(tplName)}`;
+              window.open(url, '_blank');
+            });
+          }
+
+          window._ctAddRow = (ctFn) => {
+            if (!childState[ctFn]) childState[ctFn] = [];
+            const newRow = {};
+            if (doctype === 'Case' && ctFn === 'case_history' && childState[ctFn].length > 0) {
+              const prev = childState[ctFn][childState[ctFn].length - 1];
+              if (prev.judge) newRow.judge = prev.judge;
+              if (prev.hearing_date) newRow.business_on_date = prev.hearing_date;
+              if (prev.purpose_of_hearing) newRow.purpose_of_hearing = prev.purpose_of_hearing;
+            }
+            childState[ctFn].push(newRow);
+            refreshChildTables();
+            applyDependsOnVisibility();
+          };
+          window._ctDelRow = (ctFn, rIdx) => {
+            if (childState[ctFn]) childState[ctFn].splice(rIdx, 1);
+            refreshChildTables();
+            applyDependsOnVisibility();
+          };
+
+          const getFieldEl = (fn) => body.querySelector(`[data-field="${CSS.escape(fn)}"]`);
+          const getFieldVal = (fn) => {
+            const el = getFieldEl(fn);
+            return el ? (el.type === 'checkbox' ? (el.checked ? 1 : 0) : el.value) : (docState[fn] || '');
+          };
+          const setFieldVal = (fn, val) => {
+            const el = getFieldEl(fn);
+            if (el) {
+              if (el.type === 'checkbox') el.checked = Boolean(val);
+              else el.value = val ?? '';
+              el.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+          };
+
+          const getDynamicLinkFilter = (fieldname) => {
+            if (doctype === 'File Movement') {
+              if (fieldname === 'receiver' && getFieldVal('giver')) return { filters: { name: ['!=', getFieldVal('giver')] } };
+              if (fieldname === 'giver' && getFieldVal('receiver')) return { filters: { name: ['!=', getFieldVal('receiver')] } };
+            } else if (doctype === 'Case') {
+              const svc = getFieldVal('service');
+              const court = getFieldVal('court');
+              if ((fieldname === 'nature_of_case' || fieldname === 'court') && svc) return { filters: { service: svc } };
+              if (fieldname === 'case_type') return { filters: { court: court || '' } };
+              if (fieldname === 'case_stage' && svc) return { customMethod: 'casecentral.pwa.get_case_stages_for_service', args: { service: svc } };
+            } else if (doctype === 'Matter') {
+              if (fieldname === 'service_type' && getFieldVal('matter_type')) return { filters: { matter_type: getFieldVal('matter_type') } };
+              if (fieldname === 'service' && getFieldVal('service_type')) return { filters: { service_type: getFieldVal('service_type') } };
+            } else if (doctype === 'Customer Appointment') {
+              if (fieldname === 'customer') return { filters: { disabled: 0 } };
+              if ((fieldname === 'matter' || fieldname === 'case') && getFieldVal('customer')) return { filters: { customer: getFieldVal('customer') } };
+            } else if (doctype === 'Caveat') {
+              if (fieldname === 'matter') return { filters: { service_type: 'Caveats' } };
+            } else if (doctype === 'Legal Service Entry') {
+              if ((fieldname === 'case' || fieldname === 'task') && getFieldVal('matter')) return { filters: { matter: getFieldVal('matter') } };
+            } else if (doctype === 'Payment Entry') {
+              if (fieldname === 'custom_matter' && getFieldVal('party')) return { filters: { customer: getFieldVal('party') } };
+            }
+            return null;
+          };
+
+          wireLinkPickers(body, linkFields, getDynamicLinkFilter);
+
+          if (doctype === 'Matter' && name) {
+            apiCall('casecentral.pwa.get_matter_billing_info', { matter: name }).then(info => {
+              const pills = document.getElementById('matter-billing-pills');
+              if (pills && info) {
+                const cur = info.currency || '';
+                pills.innerHTML = `
+                  <span class="badge badge-blue">Billing: ${escapeHtml(cur)} ${Number(info.total_billing || 0).toFixed(2)}</span>
+                  <span class="badge badge-orange">Unpaid: ${escapeHtml(cur)} ${Number(info.total_unpaid || 0).toFixed(2)}</span>
+                  <span class="badge badge-green">Advances: ${escapeHtml(cur)} ${Number(info.total_advances || 0).toFixed(2)}</span>
+                `;
+              }
+            }).catch(() => {});
+          }
+
+          // DocType-specific field triggers matching Desk client scripts
+          if (doctype === 'File Movement') {
+            ['giver', 'receiver'].forEach(fn => {
+              const el = getFieldEl(fn);
+              if (el) el.addEventListener('change', () => {
+                const g = getFieldVal('giver');
+                const r = getFieldVal('receiver');
+                if (g && r && g === r) {
+                  showToast('Giver and Receiver cannot be the same Employee', true);
+                  setFieldVal('receiver', '');
+                }
+              });
+            });
+          } else if (doctype === 'Case') {
+            const courtEl = getFieldEl('court');
+            if (courtEl) courtEl.addEventListener('change', () => { if (getFieldVal('case_type')) setFieldVal('case_type', ''); });
+            ['petitioner', 'respondent'].forEach(fn => {
+              const el = getFieldEl(fn);
+              if (el) el.addEventListener('change', () => {
+                const p = getFieldVal('petitioner');
+                const r = getFieldVal('respondent');
+                if (p && r) setFieldVal('case_title', `${p} V/s ${r}`);
+              });
+            });
+            ['case_no', 'case_year'].forEach(fn => {
+              const el = getFieldEl(fn);
+              if (el) el.addEventListener('change', async () => {
+                const cno = getFieldVal('case_no');
+                const cyr = getFieldVal('case_year');
+                const ctype = getFieldVal('case_type');
+                if (cno && cyr) {
+                  let abbr = 'CASE';
+                  if (ctype) {
+                    try {
+                      const res = await apiCall('frappe.client.get_value', { doctype: 'Case Type', filters: ctype, fieldname: 'case_type_abbr' });
+                      if (res && res.case_type_abbr) abbr = res.case_type_abbr;
+                    } catch (_) {}
+                  }
+                  setFieldVal('registration_number', `${abbr}_${cno}_${cyr}`);
+                }
+              });
+            });
+          } else if (doctype === 'Caveat') {
+            ['petitioner', 'respondent'].forEach(fn => {
+              const el = getFieldEl(fn);
+              if (el) el.addEventListener('change', () => {
+                const p = getFieldVal('petitioner');
+                const r = getFieldVal('respondent');
+                if (p && r) setFieldVal('caveat_title', `${p} V/s ${r}`);
+              });
+            });
+            const fdEl = getFieldEl('filing_date');
+            if (fdEl) fdEl.addEventListener('change', () => {
+              const fd = getFieldVal('filing_date');
+              if (fd) {
+                const d = new Date(fd + 'T00:00:00');
+                d.setDate(d.getDate() + 90);
+                setFieldVal('expiry_date', d.toISOString().slice(0, 10));
+              }
+            });
+          } else if (doctype === 'Postal Order') {
+            const pdEl = getFieldEl('posting_date');
+            if (pdEl) pdEl.addEventListener('change', () => {
+              if (pdEl.value && !getFieldVal('status')) setFieldVal('status', 'Posted');
+              else if (!pdEl.value) setFieldVal('status', '');
+            });
+          } else if (doctype === 'Payment Entry') {
+            const cmEl = getFieldEl('custom_matter');
+            if (cmEl) cmEl.addEventListener('change', async () => {
+              if (!cmEl.value) return;
+              setFieldVal('party_type', 'Customer');
+              try {
+                const m = await apiCall('frappe.client.get_value', { doctype: 'Matter', filters: cmEl.value, fieldname: 'customer' });
+                if (m && m.customer) setFieldVal('party', m.customer);
+              } catch (_) {}
+            });
+          } else if (doctype === 'Task') {
+            const typeEl = getFieldEl('type');
+            if (typeEl) typeEl.addEventListener('change', async () => {
+              if (!typeEl.value) return;
+              try {
+                const tt = await apiCall('frappe.client.get_value', { doctype: 'Task Type', filters: typeEl.value, fieldname: 'description' });
+                if (tt && tt.description && !getFieldVal('subject')) setFieldVal('subject', tt.description);
+              } catch (_) {}
+            });
+          } else if (doctype === 'Book') {
+            const isbnEl = getFieldEl('isbn');
+            if (isbnEl) isbnEl.addEventListener('change', () => { if (isbnEl.value.trim()) window._fetchBookByIsbn(); });
+          }
+
+          window._openTimeSlotsModal = () => {
+            const slot = document.getElementById('drawer-camera-slot');
+            if (!slot) return;
+            slot.innerHTML = `
+              <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:14px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                  <strong style="font-size:13px;">Add Time Slots</strong>
+                  <button type="button" class="btn btn-sm" onclick="document.getElementById('drawer-camera-slot').innerHTML=''">Close</button>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                  <div><label class="form-label">Day</label><select class="form-control" id="ts-day"><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option><option>Saturday</option><option>Sunday</option></select></div>
+                  <div><label class="form-label">Duration (mins)</label><input class="form-control" id="ts-dur" type="number" value="30" /></div>
+                  <div><label class="form-label">From Time</label><input class="form-control" id="ts-from" type="time" value="09:00" /></div>
+                  <div><label class="form-label">To Time</label><input class="form-control" id="ts-to" type="time" value="17:00" /></div>
+                </div>
+                <div style="margin-top:10px;display:flex;justify-content:flex-end;">
+                  <button type="button" class="btn btn-sm btn-primary" id="ts-gen-btn">Generate Slots</button>
+                </div>
+              </div>
+            `;
+            document.getElementById('ts-gen-btn').addEventListener('click', () => {
+              const day = document.getElementById('ts-day').value;
+              const fromT = document.getElementById('ts-from').value;
+              const toT = document.getElementById('ts-to').value;
+              const dur = parseInt(document.getElementById('ts-dur').value || '30', 10);
+              if (!fromT || !toT || dur <= 0) return;
+              const toMins = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+              const fmtTime = (mins) => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}:00`;
+              let cur = toMins(fromT);
+              const end = toMins(toT);
+              if (!childState.time_slots) childState.time_slots = [];
+              let added = 0;
+              while (cur + dur <= end) {
+                childState.time_slots.push({ day, from_time: fmtTime(cur), to_time: fmtTime(cur + dur) });
+                cur += dur;
+                added++;
+              }
+              refreshChildTables();
+              slot.innerHTML = '';
+              showToast(`Added ${added} time slot(s) for ${day}`);
+            });
+          };
+
+          window._openApptAvailability = () => {
+            const slot = document.getElementById('drawer-camera-slot');
+            if (!slot) return;
+            const curEmp = getFieldVal('employee') || '';
+            const curDate = getFieldVal('appointment_date') || formatTodayFrappe();
+            slot.innerHTML = `
+              <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:14px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                  <strong style="font-size:13px;">Available Appointment Slots</strong>
+                  <button type="button" class="btn btn-sm" onclick="document.getElementById('drawer-camera-slot').innerHTML=''">Close</button>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                  <input class="form-control" id="av-emp" style="flex:1;min-width:130px;" value="${escapeHtml(curEmp)}" placeholder="Employee ID..." />
+                  <input class="form-control" id="av-date" type="date" style="flex:1;min-width:130px;" value="${escapeHtml(curDate)}" />
+                  <button type="button" class="btn btn-sm btn-accent" id="av-check-btn">Check</button>
+                </div>
+                <div id="av-slots-list" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+              </div>
+            `;
+            const loadSlots = async () => {
+              const emp = document.getElementById('av-emp').value.trim();
+              const dt = document.getElementById('av-date').value;
+              const listEl = document.getElementById('av-slots-list');
+              if (!emp || !dt) { listEl.innerHTML = '<span style="font-size:12px;color:var(--muted);">Enter Employee & Date</span>'; return; }
+              listEl.innerHTML = '<span style="font-size:12px;color:var(--muted);">Checking slots...</span>';
+              try {
+                const res = await apiCall('casecentral.case_central.doctype.customer_appointment.customer_appointment.get_availability_data', { employee: emp, date: dt });
+                const slots = [];
+                ((res && res.slot_details) || []).forEach(sd => {
+                  (sd.avail_slot || []).forEach(s => {
+                    slots.push({ time: s.from_time, label: String(s.from_time).slice(0, 5), dur: sd.duration || 30 });
+                  });
+                });
+                if (!slots.length) {
+                  listEl.innerHTML = '<span style="font-size:12px;color:var(--danger);">No available slots on this date.</span>';
+                  return;
+                }
+                listEl.innerHTML = `<div style="width:100%;margin-bottom:6px;"><label style="font-size:12px;display:flex;align-items:center;gap:6px;"><input type="checkbox" id="av-no-vc" /> Do not add Video Conferencing</label></div>` + slots.map((s, idx) => `<button type="button" class="btn btn-sm btn-primary" data-pick-slot="${idx}">${escapeHtml(s.label)}</button>`).join('');
+                listEl.querySelectorAll('[data-pick-slot]').forEach(b => {
+                  b.addEventListener('click', () => {
+                    const picked = slots[parseInt(b.getAttribute('data-pick-slot'), 10)];
+                    const noVc = document.getElementById('av-no-vc');
+                    setFieldVal('employee', emp);
+                    setFieldVal('appointment_date', dt);
+                    setFieldVal('appointment_time', picked.time);
+                    setFieldVal('duration', picked.dur);
+                    if (noVc) setFieldVal('no_video_conferencing', noVc.checked ? 1 : 0);
+                    slot.innerHTML = '';
+                    showToast(`Selected slot ${picked.label}`);
+                  });
+                });
+              } catch (err) {
+                listEl.innerHTML = `<span style="font-size:12px;color:var(--danger);">${escapeHtml(err.message)}</span>`;
+              }
+            };
+            document.getElementById('av-check-btn').addEventListener('click', loadSlots);
+            if (curEmp && curDate) loadSlots();
+          };
+
+          attachFields.forEach(fn => {
+            const fileInp = body.querySelector(`[data-upload-for="${CSS.escape(fn)}"]`);
+            if (!fileInp) return;
+            fileInp.addEventListener('change', async () => {
+              if (!fileInp.files || !fileInp.files.length) return;
+              try {
+                showToast('Uploading file...');
+                const fileUrl = await uploadFileToFrappe(fileInp.files[0]);
+                const textInp = body.querySelector(`[data-field="${CSS.escape(fn)}"]`);
+                if (textInp) textInp.value = fileUrl;
+                showToast('File attached!');
+              } catch (err) {
+                showToast(err.message, true);
+              }
+            });
+          });
+
+          const hasAllowOnSubmit = (meta.fields || []).some(f => f.allow_on_submit) || (meta.child_tables || []).some(ct => ct.allow_on_submit);
+          const isInvoicedLse = doctype === 'Legal Service Entry' && Boolean(doc.invoiced);
+          const canSaveDoc = !isInvoicedLse && meta.can_write && (!meta.is_submittable || !name || doc.docstatus === 0 || (doc.docstatus === 1 && hasAllowOnSubmit));
+
+          const deskUrl = `/desk/${encodeURIComponent(doctype.toLowerCase().replace(/ /g, '-'))}/${encodeURIComponent(name || 'new')}`;
+          let footerHtml = `<a class="btn btn-sm" href="${deskUrl}" target="_blank">Open in Desk</a><div style="display:flex;gap:8px;flex-wrap:wrap;">`;
+          if (name && meta.is_submittable && doc.docstatus === 0 && meta.can_submit) {
+            footerHtml += `<button class="btn btn-accent" id="pwa-submit-btn">Submit</button>`;
+          }
+          if (name && meta.is_submittable && doc.docstatus === 1 && meta.can_cancel) {
+            footerHtml += `<button class="btn btn-danger" id="pwa-cancel-btn">Cancel</button>`;
+          }
+          if (canSaveDoc) {
+            footerHtml += `<button class="btn btn-primary" id="pwa-save-btn">Save</button>`;
+          }
+          footerHtml += `</div>`;
+          footer.innerHTML = footerHtml;
+
+          const saveBtn = document.getElementById('pwa-save-btn');
+          if (saveBtn) {
+            saveBtn.addEventListener('click', async () => {
+              const payload = name ? { name } : {};
+              body.querySelectorAll('[data-field]').forEach(inp => {
+                if (inp.disabled) return;
+                const fn = inp.getAttribute('data-field');
+                if (inp.type === 'checkbox') payload[fn] = inp.checked ? 1 : 0;
+                else if (inp.getAttribute('data-fieldtype') === 'Datetime') payload[fn] = fromDatetimeLocalVal(inp.value);
+                else payload[fn] = inp.value;
+              });
+              const liveDoc = getLiveDocSnapshot();
+              (meta.child_tables || []).forEach(ct => {
+                if (canEditChildTable(ct, liveDoc)) {
+                  payload[ct.fieldname] = childState[ct.fieldname] || [];
+                }
+              });
+              try {
+                if (doctype === 'Customer' && payload.mobile_no) {
+                  const existing = await apiCall('frappe.client.get_value', { doctype: 'Customer', filters: { mobile_no: payload.mobile_no }, fieldname: 'name' });
+                  if (existing && existing.name && existing.name !== name) {
+                    if (!confirm(`Customer ${existing.name} already has mobile number ${payload.mobile_no}. Save anyway?`)) return;
+                  }
+                }
+                saveBtn.disabled = true;
+                const saved = await apiCall('casecentral.pwa.save_pwa_doc', { doctype, doc_data: payload });
+                if (doctype === 'Lend Book' && payload.book_id) {
+                  const returned = Boolean(payload.return_date);
+                  await apiCall('frappe.client.set_value', { doctype: 'Book', name: payload.book_id, fieldname: 'status', value: returned ? 'Available' : 'Issued' }).catch(() => {});
+                  await apiCall('frappe.client.set_value', { doctype: 'Lend Book', name: saved.name, fieldname: 'status', value: returned ? 'Returned' : 'Issued' }).catch(() => {});
+                }
+                showToast(`${doctype} ${saved.name} saved!`);
+                closeDrawer();
+                if (state.activeView === 'doctype') loadDoctypeList();
+                else if (state.activeView === 'overview') renderDashboard();
+              } catch (err) {
+                showToast(err.message, true);
+              } finally {
+                saveBtn.disabled = false;
+              }
+            });
+          }
+
+          const submitBtn = document.getElementById('pwa-submit-btn');
+          if (submitBtn) {
+            submitBtn.addEventListener('click', async () => {
+              try {
+                await apiCall('casecentral.pwa.submit_or_cancel_pwa_doc', { doctype, name, action: 'submit' });
+                showToast(`${doctype} ${name} submitted!`);
+                closeDrawer();
+                if (state.activeView === 'doctype') loadDoctypeList();
+              } catch (err) { showToast(err.message, true); }
+            });
+          }
+
+          const cancelBtn = document.getElementById('pwa-cancel-btn');
+          if (cancelBtn) {
+            cancelBtn.addEventListener('click', async () => {
+              try {
+                await apiCall('casecentral.pwa.submit_or_cancel_pwa_doc', { doctype, name, action: 'cancel' });
+                showToast(`${doctype} ${name} cancelled!`);
+                closeDrawer();
+                if (state.activeView === 'doctype') loadDoctypeList();
+              } catch (err) { showToast(err.message, true); }
+            });
+          }
+        } catch (err) {
+          body.innerHTML = `<p style="color:var(--danger);">${escapeHtml(err.message)}</p>`;
+        }
+      }
+
+      window.closeDrawer = function (fromPopstate) {
+        stopCameraScanner();
+        const bd = document.getElementById('drawer-backdrop');
+        const wasOpen = bd.classList.contains('open');
+        bd.classList.remove('open');
+        if (!fromPopstate && wasOpen && history.state && history.state.ccDrawer) {
+          history.back();
+        }
+      };
+
+      // Live Camera Barcode / QR Scanner (Native BarcodeDetector + html5-qrcode fallback)
+      function stopCameraScanner() {
+        if (state.cameraTimer) {
+          clearInterval(state.cameraTimer);
+          state.cameraTimer = null;
+        }
+        if (state.cameraStream) {
+          state.cameraStream.getTracks().forEach(t => t.stop());
+          state.cameraStream = null;
+        }
+        if (state.html5QrInstance) {
+          try { state.html5QrInstance.stop().catch(() => {}); } catch (_) {}
+          state.html5QrInstance = null;
+        }
+        document.querySelectorAll('.camera-box').forEach(el => el.classList.remove('active'));
+      }
+
+      async function startCameraScanner(containerEl, onDetected) {
+        stopCameraScanner();
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast('Camera access requires HTTPS and camera permission.', true);
+          return;
+        }
+
+        containerEl.innerHTML = `
+          <div class="camera-box active" id="active-camera-box">
+            <video id="pwa-cam-video" playsinline autoplay muted></video>
+            <div class="camera-overlay"><div class="camera-reticle"></div></div>
+            <div style="padding:10px;display:flex;justify-content:space-between;align-items:center;background:#0f172a;color:#fff;font-size:12px;">
+              <span>Point camera at Barcode or QR Code</span>
+              <button type="button" class="btn btn-sm btn-danger" id="stop-cam-btn">Stop</button>
+            </div>
+          </div>
+          <div id="html5qr-reader" style="display:none;"></div>
+        `;
+        document.getElementById('stop-cam-btn').addEventListener('click', stopCameraScanner);
+
+        // Prefer native BarcodeDetector when supported (Android Chrome)
+        if ('BarcodeDetector' in window) {
+          try {
+            const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } } });
+            state.cameraStream = stream;
+            const video = document.getElementById('pwa-cam-video');
+            video.srcObject = stream;
+            await video.play();
+            const detector = new window.BarcodeDetector({
+              formats: ['qr_code', 'code_128', 'code_39', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'data_matrix']
+            });
+            state.cameraTimer = setInterval(async () => {
+              if (!state.cameraStream || video.readyState < 2) return;
+              try {
+                const codes = await detector.detect(video);
+                if (codes && codes.length && codes[0].rawValue) {
+                  const val = codes[0].rawValue.trim();
+                  stopCameraScanner();
+                  onDetected(val);
+                }
+              } catch (_) {}
+            }, 350);
+            return;
+          } catch (err) {
+            stopCameraScanner();
+            showToast('Camera error: ' + (err.message || 'Permission denied'), true);
+            return;
+          }
+        }
+
+        // Fallback to html5-qrcode library for iOS Safari / browsers without BarcodeDetector
+        try {
+          if (!window.Html5Qrcode) {
+            await new Promise((resolve, reject) => {
+              const s = document.createElement('script');
+              s.src = 'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js';
+              s.onload = resolve;
+              s.onerror = reject;
+              document.head.appendChild(s);
+            });
+          }
+          document.getElementById('active-camera-box').style.display = 'none';
+          const readerEl = document.getElementById('html5qr-reader');
+          readerEl.style.display = 'block';
+          const qr = new window.Html5Qrcode('html5qr-reader');
+          state.html5QrInstance = qr;
+          await qr.start(
+            { facingMode: 'environment' },
+            { fps: 10, qrbox: { width: 240, height: 140 } },
+            (decodedText) => {
+              stopCameraScanner();
+              onDetected(decodedText.trim());
+            },
+            () => {}
+          );
+        } catch (err) {
+          stopCameraScanner();
+          showToast('Unable to open camera. Please allow camera permission or enter code manually.', true);
+        }
+      }
+
+      async function renderScannerView() {
+        document.getElementById('page-title').textContent = 'Barcode File Scanner';
+        const main = document.getElementById('main-content');
+        main.innerHTML = `
+          <div class="card" style="max-width:680px;">
+            <div class="card-header">
+              <span class="card-title">Scan or Lookup Matter / Case Barcode</span>
+              <button class="btn btn-accent btn-sm" id="pwa-open-cam-btn">📷 Open Camera</button>
+            </div>
+            <div class="card-body">
+              <div id="pwa-camera-container"></div>
+              <div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;">
+                <input class="form-control" id="pwa-barcode-input" style="flex:1;min-width:200px;" placeholder="Scan or enter Case / Matter ID" />
+                <button class="btn btn-primary" id="pwa-barcode-lookup-btn">Lookup</button>
+              </div>
+              <div id="pwa-scan-result"></div>
+            </div>
+          </div>
+        `;
+
+        async function doLookup(overrideCode) {
+          const inp = document.getElementById('pwa-barcode-input');
+          if (overrideCode) inp.value = overrideCode;
+          const code = inp.value.trim();
+          if (!code) return;
+          const resEl = document.getElementById('pwa-scan-result');
+          try {
+            const res = await apiCall('casecentral.pwa.file_movement_pwa_action', { name: '', action: 'scan', items: code });
+            if (!res || res.type === 'not_found') {
+              resEl.innerHTML = `<div style="padding:12px;border-radius:8px;background:var(--warning-bg);color:var(--warning);font-size:13px;">No Case or Matter matched "${escapeHtml(code)}"</div>`;
+            } else {
+              const title = res.case_name || res.matter || code;
+              const targetDt = res.type === 'matter' ? 'Matter' : 'Case';
+              const targetId = res.type === 'matter' ? res.matter : (res.case_name || code);
+              resEl.innerHTML = `
+                <div style="padding:14px;border:1px solid var(--border);border-radius:10px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+                  <div>
+                    <div style="font-size:11.5px;color:var(--muted);text-transform:uppercase;">${escapeHtml(res.type)}</div>
+                    <div style="font-size:15px;font-weight:700;">${escapeHtml(title)}</div>
+                    ${res.matter ? `<div style="font-size:12.5px;color:var(--muted);">Matter: ${escapeHtml(res.matter)}</div>` : ''}
+                    ${res.taken_away ? `<div style="margin-top:4px;">${statusBadge('Taken Away')}</div>` : ''}
+                  </div>
+                  <div style="display:flex;gap:8px;align-items:center;">
+                    <button class="btn btn-sm btn-primary" onclick="window._editDoc('${escapeHtml(targetDt)}', '${escapeHtml(targetId)}')">Open</button>
+                  </div>
+                </div>
+              `;
+            }
+          } catch (err) { showToast(err.message, true); }
+        }
+
+        document.getElementById('pwa-open-cam-btn').addEventListener('click', () => {
+          startCameraScanner(document.getElementById('pwa-camera-container'), (code) => {
+            showToast('Scanned: ' + code);
+            doLookup(code);
+          });
+        });
+        document.getElementById('pwa-barcode-lookup-btn').addEventListener('click', () => doLookup());
+        document.getElementById('pwa-barcode-input').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); doLookup(); }
+        });
+      }
+
+      async function renderReportsHub(reportName) {
+        if (reportName) state.activeReport = reportName;
+        document.getElementById('page-title').textContent = 'Reports Hub';
+        const main = document.getElementById('main-content');
+        const reports = ['Case Diary', 'Case Central Metrics', 'Court Matters without Case', 'Matter Analytics'];
+
+        main.innerHTML = `
+          <div class="toolbar">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              ${reports.map(r => `<button class="btn btn-sm ${state.activeReport === r ? 'btn-primary' : ''}" onclick="window._openReport('${escapeHtml(r)}')">${escapeHtml(r)}</button>`).join('')}
+            </div>
+          </div>
+          <div class="card" style="margin-bottom:14px;" id="report-filter-card"><div class="card-body" style="color:var(--muted);">Loading filters...</div></div>
+          <div class="card"><div class="table-wrap" id="report-table-wrap"><div class="card-body">Running ${escapeHtml(state.activeReport)}...</div></div></div>
+        `;
+
+        const runWithFilters = async (filtersObj) => {
+          const tableWrap = document.getElementById('report-table-wrap');
+          if (tableWrap) tableWrap.innerHTML = `<div class="card-body">Running ${escapeHtml(state.activeReport)}...</div>`;
+          try {
+            const res = await apiCall('casecentral.pwa.run_pwa_report', { report_name: state.activeReport, filters: filtersObj || {} });
+            const cols = res.columns || [];
+            const rows = res.result || [];
+            if (!cols.length || !rows.length) {
+              tableWrap.innerHTML = `<div class="card-body" style="color:var(--muted);">No data returned for ${escapeHtml(state.activeReport)}.</div>`;
+              return;
+            }
+            tableWrap.innerHTML = `
+              <table>
+                <thead><tr>${cols.map(c => `<th>${escapeHtml(c.label || c.fieldname)}</th>`).join('')}</tr></thead>
+                <tbody>
+                  ${rows.map(r => {
+                    const vals = Array.isArray(r) ? r : cols.map(c => r[c.fieldname]);
+                    return `<tr>${vals.map(v => `<td>${escapeHtml(v ?? '-')}</td>`).join('')}</tr>`;
+                  }).join('')}
+                </tbody>
+              </table>
+            `;
+          } catch (err) {
+            tableWrap.innerHTML = `<div class="card-body" style="color:var(--danger);">${escapeHtml(err.message)}</div>`;
+          }
+        };
+
+        try {
+          const metaRes = await apiCall('casecentral.pwa.get_pwa_report_meta', { report_name: state.activeReport });
+          const fDefs = (metaRes && metaRes.filters) || [];
+          const filterCard = document.getElementById('report-filter-card');
+          if (!fDefs.length) {
+            filterCard.style.display = 'none';
+            await runWithFilters({});
+            return;
+          }
+          const initialFilters = {};
+          fDefs.forEach(f => { if (f.default !== undefined && f.default !== null) initialFilters[f.fieldname] = f.default; });
+
+          filterCard.innerHTML = `
+            <div class="card-body" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
+              ${fDefs.map(f => {
+                const def = f.default ?? '';
+                if (f.fieldtype === 'Select') {
+                  const opts = (f.options || []).map(o => `<option value="${escapeHtml(o)}" ${String(o) === String(def) ? 'selected' : ''}>${escapeHtml(o || '-- All --')}</option>`).join('');
+                  return `<div style="min-width:140px;flex:1;"><label class="form-label">${escapeHtml(f.label)}</label><select class="form-control" data-rep-filter="${escapeHtml(f.fieldname)}">${opts}</select></div>`;
+                }
+                const tp = f.fieldtype === 'Date' ? 'date' : 'text';
+                return `<div style="min-width:140px;flex:1;"><label class="form-label">${escapeHtml(f.label)}</label><input class="form-control" type="${tp}" data-rep-filter="${escapeHtml(f.fieldname)}" value="${escapeHtml(def)}" placeholder="${escapeHtml(f.options || f.label)}" /></div>`;
+              }).join('')}
+              <button type="button" class="btn btn-primary" id="rep-run-btn">Run Report</button>
+            </div>
+          `;
+
+          const collectAndRun = () => {
+            const payload = {};
+            filterCard.querySelectorAll('[data-rep-filter]').forEach(el => {
+              if (el.value) payload[el.getAttribute('data-rep-filter')] = el.value;
+            });
+            runWithFilters(payload);
+          };
+          document.getElementById('rep-run-btn').addEventListener('click', collectAndRun);
+          filterCard.querySelectorAll('select, input[type="date"]').forEach(el => el.addEventListener('change', collectAndRun));
+          await runWithFilters(initialFilters);
+        } catch (err) {
+          await runWithFilters({});
+        }
+      }
+
+      async function openAIDraftModal() {
+        stopCameraScanner();
+        const backdrop = document.getElementById('drawer-backdrop');
+        const body = document.getElementById('drawer-body');
+        const footer = document.getElementById('drawer-footer');
+        document.getElementById('drawer-title').textContent = '✨ Draft Legal Template with AI';
+        document.getElementById('drawer-sub').textContent = 'Generate Word (.docx) & open AI Template Studio';
+        body.innerHTML = '<p style="color:var(--muted);">Loading AI engines...</p>';
+        footer.innerHTML = '';
+        if (!backdrop.classList.contains('open')) {
+          history.pushState({ ccDrawer: true, hash: window.location.hash || '#/overview' }, '', window.location.href);
+        }
+        backdrop.classList.add('open');
+
+        let engines = {};
+        try {
+          engines = await apiCall('casecentral.legal_documents.doctype.legal_templates.template_studio.get_available_ai_engines');
+        } catch (_) {}
+
+        const models = (engines.flow_models && engines.flow_models.length)
+          ? engines.flow_models.map(m => m.name)
+          : ['gemini/gemini-2.5-flash', 'groq/llama-3.3-70b-versatile', 'openai/gpt-4o-mini'];
+
+        body.innerHTML = `
+          <div class="form-group">
+            <label class="form-label">Template Name</label>
+            <input class="form-control" id="ai-tpl-name" placeholder="e.g. Consultancy Agreement" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Naming Series Prefix</label>
+            <input class="form-control" id="ai-naming-series" placeholder="e.g. CON-.YYYY.-.#####" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Generation Engine</label>
+            <select class="form-control" id="ai-engine-mode">
+              <option value="flow_ai" ${engines.has_active_key ? 'selected' : ''}>Flow AI Cloud LLM (Gemini / Groq)</option>
+              <option value="builtin" ${!engines.has_active_key ? 'selected' : ''}>Built-in Legal Synthesis Engine (Instant)</option>
+            </select>
+          </div>
+          <div class="form-group" id="ai-model-group">
+            <label class="form-label">Flow AI Model</label>
+            <select class="form-control" id="ai-flow-model">
+              ${models.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Attach Reference / Sample File (Optional)</label>
+            <input class="form-control" type="file" id="ai-ref-file" accept=".docx,.pdf,.txt,.md,.html" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Drafting Instructions / Prompt</label>
+            <textarea class="form-control" rows="5" id="ai-prompt" placeholder="Describe the contract, parties, financial terms, and clauses..."></textarea>
+          </div>
+        `;
+        footer.innerHTML = `<span></span><button class="btn btn-primary" id="ai-generate-btn">✨ Draft & Open AI Studio</button>`;
+
+        const tplNameInp = document.getElementById('ai-tpl-name');
+        const seriesInp = document.getElementById('ai-naming-series');
+        tplNameInp.addEventListener('input', () => {
+          const cur = seriesInp.value;
+          if (!cur || cur.endsWith('-.YYYY.-.#####')) {
+            const letters = tplNameInp.value.replace(/[^a-zA-Z]/g, '');
+            const pfx = (letters.length >= 3 ? letters.substring(0, 3) : 'LEG').toUpperCase();
+            seriesInp.value = `${pfx}-.YYYY.-.#####`;
+          }
+        });
+
+        const engineSel = document.getElementById('ai-engine-mode');
+        const modelGrp = document.getElementById('ai-model-group');
+        const toggleModel = () => { modelGrp.style.display = engineSel.value === 'flow_ai' ? 'block' : 'none'; };
+        engineSel.addEventListener('change', toggleModel);
+        toggleModel();
+
+        document.getElementById('ai-generate-btn').addEventListener('click', async () => {
+          const btn = document.getElementById('ai-generate-btn');
+          const prompt = document.getElementById('ai-prompt').value.trim();
+          const template_name = tplNameInp.value.trim();
+          const naming_series = seriesInp.value.trim();
+          const engine_mode = engineSel.value;
+          const flow_model = document.getElementById('ai-flow-model').value;
+          const fileInput = document.getElementById('ai-ref-file');
+
+          if (!prompt && (!fileInput.files || !fileInput.files.length)) {
+            showToast('Please enter a prompt or attach a reference file.', true);
+            return;
+          }
+
+          btn.disabled = true;
+          btn.textContent = 'Generating...';
+          try {
+            let reference_file = null;
+            if (fileInput.files && fileInput.files.length) {
+              reference_file = await uploadFileToFrappe(fileInput.files[0]);
+            }
+
+            const res = await apiCall('casecentral.legal_documents.doctype.legal_templates.template_studio.generate_template_from_prompt', {
+              prompt,
+              reference_file,
+              template_name,
+              naming_series,
+              flow_model,
+              engine_mode
+            });
+
+            if (res.status === 'needs_key') {
+              showToast(res.message, true);
+              return;
+            }
+            showToast(`Drafted "${res.legal_template_name}"! Opening AI Template Studio...`);
+            await openAITemplateStudio(res.legal_template_name, {
+              html: res.html_preview,
+              variables: res.variables || [],
+              engine_used: res.engine_used
+            });
+          } catch (err) {
+            showToast(err.message, true);
+          } finally {
+            btn.disabled = false;
+            btn.textContent = '✨ Draft & Open AI Studio';
+          }
+        });
+      }
+
+      // Full AI Template Studio in PWA (Preview, Edit, 44 Fieldtypes, Finalize & Create DocType, .docx Download)
+      async function openAITemplateStudio(legalTemplateName, initialData) {
+        const backdrop = document.getElementById('drawer-backdrop');
+        const body = document.getElementById('drawer-body');
+        const footer = document.getElementById('drawer-footer');
+        document.getElementById('drawer-title').textContent = `✨ AI Template Studio: ${legalTemplateName}`;
+        document.getElementById('drawer-sub').textContent = 'Preview, customize 44 field types & generate DocType';
+        body.innerHTML = '<p style="color:var(--muted);">Loading document preview & AI variables...</p>';
+        footer.innerHTML = '';
+        if (!backdrop.classList.contains('open')) {
+          history.pushState({ ccDrawer: true, hash: window.location.hash || '#/overview' }, '', window.location.href);
+        }
+        backdrop.classList.add('open');
+
+        try {
+          let docHtml = initialData ? initialData.html : '';
+          let variables = initialData ? [...initialData.variables] : [];
+
+          if (!initialData) {
+            const [prevRes, varsRes] = await Promise.all([
+              apiCall('casecentral.legal_documents.doctype.legal_templates.template_studio.get_document_preview', { legal_template_name: legalTemplateName }),
+              apiCall('casecentral.legal_documents.doctype.legal_templates.template_studio.detect_variables', { legal_template_name: legalTemplateName })
+            ]);
+            docHtml = (prevRes && prevRes.html) || '';
+            variables = Array.isArray(varsRes) ? varsRes : ((varsRes && varsRes.variables) || []);
+          }
+
+          let activeTab = 'vars';
+          let isEditingDoc = false;
+          let selectedPhrase = '';
+
+          function renderFieldtypeOptions(selected) {
+            return FRAPPE_FIELDTYPE_GROUPS.map(g => `
+              <optgroup label="${escapeHtml(g.label)}">
+                ${g.items.map(ft => `<option value="${escapeHtml(ft)}" ${ft === selected ? 'selected' : ''}>${escapeHtml(ft)}</option>`).join('')}
+              </optgroup>
+            `).join('');
+          }
+
+          function renderHighlightedPreviewHtml(rawHtml) {
+            let out = rawHtml || '';
+            variables.forEach(v => {
+              const tagText = '{' + '{ ' + v.variable_name + ' }' + '}';
+              const badge = `<mark style="background:#fef08a;padding:1px 5px;border-radius:4px;font-weight:600;">${escapeHtml(tagText)}</mark>`;
+              if (v.original_text && v.original_text.trim() && v.original_text !== tagText) {
+                const escOrig = escapeHtml(v.original_text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                out = out.replace(new RegExp(escOrig, 'g'), badge);
+              }
+              const escTag = escapeHtml(tagText).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+              out = out.replace(new RegExp(escTag, 'g'), badge);
+            });
+            return out;
+          }
+
+          function renderStudio() {
+            const varsHtml = variables.length ? variables.map((v, idx) => `
+              <div class="studio-var-card">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+                  <code style="font-size:12px;background:#fef08a;padding:2px 6px;border-radius:4px;">&#123;&#123; ${escapeHtml(v.variable_name)} &#125;&#125;</code>
+                  <button type="button" class="btn btn-sm btn-danger" onclick="window._studioRemoveVar(${idx})">✕</button>
+                </div>
+                <div class="form-group" style="margin-bottom:8px;">
+                  <label class="form-label">Field Label</label>
+                  <input class="form-control studio-lbl-inp" data-idx="${idx}" value="${escapeHtml(v.label || v.variable_name)}" />
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                  <label class="form-label">Field Type (44 Frappe Types)</label>
+                  <select class="form-control studio-ft-sel" data-idx="${idx}">${renderFieldtypeOptions(v.fieldtype || 'Data')}</select>
+                </div>
+              </div>
+            `).join('') : '<p style="color:var(--muted);">No variables yet. Select text in Document Preview or tap + Add Variable.</p>';
+
+            body.innerHTML = `
+              <div class="studio-tabs">
+                <button type="button" class="btn btn-sm ${activeTab === 'vars' ? 'btn-primary' : ''}" id="st-tab-vars">Variables (${variables.length})</button>
+                <button type="button" class="btn btn-sm ${activeTab === 'doc' ? 'btn-primary' : ''}" id="st-tab-doc">Document Preview</button>
+                <button type="button" class="btn btn-sm" id="st-ai-settings-btn">⚙ AI Settings</button>
+                <a class="btn btn-sm" href="/api/method/casecentral.legal_documents.doctype.legal_templates.template_studio.download_jinja_template?legal_template_name=${encodeURIComponent(legalTemplateName)}">📥 .docx</a>
+              </div>
+              <div id="st-ai-settings-panel" style="display:none;margin-bottom:12px;padding:12px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                  <strong style="font-size:13px;">Flow AI Engine Settings</strong>
+                  <button type="button" class="btn btn-sm" onclick="document.getElementById('st-ai-settings-panel').style.display='none'">Close</button>
+                </div>
+                <div id="st-ai-engines-info" style="font-size:12px;color:var(--muted);margin-bottom:8px;">Loading AI engines...</div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                  <input class="form-control" id="st-ai-key-inp" type="password" style="flex:1;min-width:160px;" placeholder="Enter Flow AI API key (Gemini / Groq / OpenAI)..." />
+                  <button type="button" class="btn btn-sm btn-primary" id="st-save-key-btn">Save & Re-detect</button>
+                </div>
+              </div>
+              <div id="st-pane-vars" style="display:${activeTab === 'vars' ? 'block' : 'none'};">
+                <div style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;">
+                  <span style="font-size:12px;color:var(--muted);">Configure DocType fields before finalizing</span>
+                  <button type="button" class="btn btn-sm btn-accent" id="st-add-var-btn">+ Add Variable</button>
+                </div>
+                ${varsHtml}
+              </div>
+              <div id="st-pane-doc" style="display:${activeTab === 'doc' ? 'block' : 'none'};">
+                <div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                  <button type="button" class="btn btn-sm" id="st-toggle-edit-btn">${isEditingDoc ? 'Preview Mode' : '✏️ Edit Document'}</button>
+                  ${isEditingDoc ? `<button type="button" class="btn btn-sm btn-accent" id="st-save-doc-btn">💾 Save Document Edits</button>` : `<span style="font-size:11.5px;color:var(--muted);">Select any word/sentence below to make it a Jinja variable</span>`}
+                </div>
+                <div id="st-selection-bar" style="display:none;margin-bottom:10px;padding:10px 12px;background:var(--accent-soft);border:1px solid #bfdbfe;border-radius:10px;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <span id="st-selection-preview" style="font-size:12.5px;font-weight:600;color:#1e40af;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:65%;"></span>
+                  <button type="button" class="btn btn-sm btn-primary" id="st-convert-sel-btn">✨ Make Jinja Variable</button>
+                </div>
+                <div id="st-selection-form" style="display:none;margin-bottom:12px;padding:12px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;">
+                  <div style="font-size:13px;font-weight:700;margin-bottom:10px;">Create Jinja Variable from Selection</div>
+                  <div class="form-group" style="margin-bottom:8px;">
+                    <label class="form-label">Text to Replace in Document</label>
+                    <input class="form-control" id="st-sel-orig" />
+                  </div>
+                  <div class="form-group" style="margin-bottom:8px;">
+                    <label class="form-label">Variable Name (snake_case)</label>
+                    <input class="form-control" id="st-sel-vname" />
+                  </div>
+                  <div class="form-group" style="margin-bottom:8px;">
+                    <label class="form-label">Field Label</label>
+                    <input class="form-control" id="st-sel-lbl" />
+                  </div>
+                  <div class="form-group" style="margin-bottom:10px;">
+                    <label class="form-label">Field Type (44 Frappe Types)</label>
+                    <select class="form-control" id="st-sel-ft">${renderFieldtypeOptions('Data')}</select>
+                  </div>
+                  <div style="display:flex;gap:8px;justify-content:flex-end;">
+                    <button type="button" class="btn btn-sm" id="st-sel-cancel">Cancel</button>
+                    <button type="button" class="btn btn-sm btn-primary" id="st-sel-confirm">Add Variable</button>
+                  </div>
+                </div>
+                <div class="studio-preview-doc" id="st-doc-content" contenteditable="${isEditingDoc ? 'true' : 'false'}" style="user-select:text;-webkit-user-select:text;">${isEditingDoc ? docHtml : renderHighlightedPreviewHtml(docHtml)}</div>
+              </div>
+            `;
+
+            document.getElementById('st-tab-vars').onclick = () => { activeTab = 'vars'; renderStudio(); };
+            document.getElementById('st-tab-doc').onclick = () => { activeTab = 'doc'; renderStudio(); };
+            document.getElementById('st-ai-settings-btn').onclick = async () => {
+              const panel = document.getElementById('st-ai-settings-panel');
+              const infoEl = document.getElementById('st-ai-engines-info');
+              panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+              if (panel.style.display === 'block') {
+                try {
+                  const eng = await apiCall('casecentral.legal_documents.doctype.legal_templates.template_studio.get_available_ai_engines');
+                  const models = (eng && eng.models ? eng.models.map(m => m.name || m.model_name).join(', ') : 'None');
+                  infoEl.textContent = `Flow Installed: ${eng && eng.flow_installed ? 'Yes' : 'No'} | Models: ${models}`;
+                } catch (_) { infoEl.textContent = 'Could not load Flow AI status.'; }
+              }
+            };
+            document.getElementById('st-save-key-btn').onclick = async () => {
+              const keyVal = (document.getElementById('st-ai-key-inp').value || '').trim();
+              try {
+                await apiCall('casecentral.legal_documents.doctype.legal_templates.template_studio.save_ai_key', { api_key: keyVal });
+                showToast('AI Key saved! Re-detecting variables...');
+                const det = await apiCall('casecentral.legal_documents.doctype.legal_templates.template_studio.detect_variables', { legal_template_name: legalTemplateName });
+                if (det && Array.isArray(det.variables)) {
+                  variables = det.variables;
+                  renderStudio();
+                  showToast(`Detected ${variables.length} variable(s)`);
+                }
+              } catch (err) { showToast(err.message, true); }
+            };
+
+            const docContentEl = document.getElementById('st-doc-content');
+            const selBar = document.getElementById('st-selection-bar');
+            const selPreview = document.getElementById('st-selection-preview');
+            const selForm = document.getElementById('st-selection-form');
+
+            function checkDocSelection() {
+              if (isEditingDoc || activeTab !== 'doc') return;
+              const sel = window.getSelection();
+              if (!sel || sel.isCollapsed) return;
+              const txt = sel.toString().trim();
+              if (txt.length >= 2 && txt.length <= 200 && docContentEl.contains(sel.anchorNode)) {
+                selectedPhrase = txt;
+                selPreview.textContent = `Selected: "${txt}"`;
+                selBar.style.display = 'flex';
+              }
+            }
+
+            docContentEl.addEventListener('mouseup', checkDocSelection);
+            docContentEl.addEventListener('touchend', () => setTimeout(checkDocSelection, 120));
+            document.addEventListener('selectionchange', () => {
+              if (activeTab === 'doc' && !isEditingDoc) checkDocSelection();
+            });
+
+            document.getElementById('st-convert-sel-btn').onclick = () => {
+              if (!selectedPhrase) return;
+              let vname = selectedPhrase.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').substring(0, 30);
+              if (!vname || /^\d+$/.test(vname)) vname = `var_${variables.length + 1}`;
+              document.getElementById('st-sel-orig').value = selectedPhrase;
+              document.getElementById('st-sel-vname').value = vname;
+              document.getElementById('st-sel-lbl').value = vname.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+              selForm.style.display = 'block';
+              selBar.style.display = 'none';
+            };
+
+            document.getElementById('st-sel-cancel').onclick = () => {
+              selForm.style.display = 'none';
+            };
+
+            document.getElementById('st-sel-confirm').onclick = () => {
+              const orig = document.getElementById('st-sel-orig').value.trim();
+              const rawVname = document.getElementById('st-sel-vname').value.trim();
+              const cleanVname = rawVname.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+              const lbl = document.getElementById('st-sel-lbl').value.trim();
+              const ft = document.getElementById('st-sel-ft').value || 'Data';
+              if (!orig || !cleanVname) {
+                showToast('Please enter both text and variable name.', true);
+                return;
+              }
+              variables.push({
+                original_text: orig,
+                variable_name: cleanVname,
+                label: lbl || cleanVname.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+                fieldtype: ft
+              });
+              selectedPhrase = '';
+              showToast(`Added variable ${cleanVname}`);
+              renderStudio();
+            };
+
+            body.querySelectorAll('.studio-lbl-inp').forEach(inp => {
+              inp.addEventListener('input', () => {
+                const i = parseInt(inp.getAttribute('data-idx'), 10);
+                if (variables[i]) variables[i].label = inp.value;
+              });
+            });
+            body.querySelectorAll('.studio-ft-sel').forEach(sel => {
+              sel.addEventListener('change', () => {
+                const i = parseInt(sel.getAttribute('data-idx'), 10);
+                if (variables[i]) variables[i].fieldtype = sel.value;
+              });
+            });
+
+            document.getElementById('st-add-var-btn').onclick = () => {
+              const vname = prompt('Enter variable name (e.g. client_address):');
+              if (!vname || !vname.trim()) return;
+              const clean = vname.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+              if (!clean) return;
+              variables.push({
+                original_text: '{' + '{ ' + clean + ' }' + '}',
+                variable_name: clean,
+                label: clean.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+                fieldtype: 'Data'
+              });
+              renderStudio();
+            };
+
+            document.getElementById('st-toggle-edit-btn').onclick = () => {
+              if (isEditingDoc) docHtml = document.getElementById('st-doc-content').innerHTML;
+              isEditingDoc = !isEditingDoc;
+              renderStudio();
+            };
+
+            const saveDocBtn = document.getElementById('st-save-doc-btn');
+            if (saveDocBtn) {
+              saveDocBtn.onclick = async () => {
+                docHtml = document.getElementById('st-doc-content').innerHTML;
+                saveDocBtn.disabled = true;
+                try {
+                  const r = await apiCall('casecentral.legal_documents.doctype.legal_templates.template_studio.save_template_content', {
+                    legal_template_name: legalTemplateName,
+                    edited_html: docHtml
+                  });
+                  docHtml = (r && r.html) || docHtml;
+                  isEditingDoc = false;
+                  showToast('Document edits saved to .docx!');
+                  renderStudio();
+                } catch (err) {
+                  showToast(err.message, true);
+                } finally {
+                  saveDocBtn.disabled = false;
+                }
+              };
+            }
+          }
+
+          window._studioRemoveVar = (idx) => {
+            variables.splice(idx, 1);
+            renderStudio();
+          };
+
+          renderStudio();
+
+          footer.innerHTML = `
+            <a class="btn btn-sm" href="/desk/legal-templates/${encodeURIComponent(legalTemplateName)}" target="_blank">Open in Desk</a>
+            <button type="button" class="btn btn-primary" id="st-finalize-btn">Finalize & Create DocType</button>
+          `;
+
+          document.getElementById('st-finalize-btn').onclick = async () => {
+            if (!variables.length) {
+              showToast('Please keep at least one variable before finalizing.', true);
+              return;
+            }
+            const finBtn = document.getElementById('st-finalize-btn');
+            finBtn.disabled = true;
+            finBtn.textContent = 'Creating DocType...';
+            try {
+              const res = await apiCall('casecentral.legal_documents.doctype.legal_templates.template_studio.finalize_template_and_doctype', {
+                legal_template_name: legalTemplateName,
+                approved_variables: JSON.stringify(variables),
+                edited_html: isEditingDoc ? document.getElementById('st-doc-content').innerHTML : docHtml
+              });
+              if (res && res.status === 'success') {
+                showToast(`DocType "${res.doctype_name}" created!`);
+                state.boot = await apiCall('casecentral.pwa.get_pwa_bootstrap');
+                renderShell();
+                closeDrawer();
+                openDoctypeView(res.doctype_name);
+              }
+            } catch (err) {
+              showToast(err.message, true);
+            } finally {
+              finBtn.disabled = false;
+              finBtn.textContent = 'Finalize & Create DocType';
+            }
+          };
+        } catch (err) {
+          body.innerHTML = `<p style="color:var(--danger);">${escapeHtml(err.message)}</p>`;
+        }
+      }
+
+      window._openDt = openDoctypeView;
+      window._nav = navigateTo;
+      window._editDoc = openDocDrawer;
+      window._newDoc = (dt) => openDocDrawer(dt, null);
+      window._newDocWithDefaults = async (dt, defaults) => {
+        await openDocDrawer(dt, null);
+        setTimeout(() => {
+          Object.keys(defaults || {}).forEach(k => {
+            const inp = document.querySelector(`#drawer-body [data-field="${CSS.escape(k)}"]`);
+            if (inp) inp.value = defaults[k];
+          });
+        }, 400);
+      };
+      window._openAIDraft = openAIDraftModal;
+      window._openStudio = (name) => openAITemplateStudio(name, null);
+      window._scanIntoField = (fieldname) => {
+        const slot = document.getElementById('drawer-camera-slot');
+        if (!slot) return;
+        startCameraScanner(slot, (code) => {
+          if (typeof window._drawerBarcodeScan === 'function') {
+            window._drawerBarcodeScan(fieldname, code);
+          } else {
+            const inp = document.querySelector(`#drawer-body [data-field="${CSS.escape(fieldname)}"]`);
+            if (inp) inp.value = code;
+            showToast('Scanned: ' + code);
+          }
+        });
+      };
+      window._fmAction = async (name, action) => {
+        try {
+          await apiCall('casecentral.pwa.file_movement_pwa_action', { name, action });
+          showToast('File Movement updated!');
+          openDocDrawer('File Movement', name);
+          if (state.activeView === 'doctype') loadDoctypeList(true);
+        } catch (err) { showToast(err.message, true); }
+      };
+      window._fmReturnMissing = async (name) => {
+        const slot = document.getElementById('drawer-camera-slot');
+        if (!slot) return;
+        slot.innerHTML = '<div class="card" style="margin-bottom:14px;"><div class="card-body">Loading missing files...</div></div>';
+        try {
+          const missing = await apiCall('casecentral.case_central.doctype.file_movement.file_movement.get_missing_files', { movement_name: name });
+          const items = (missing || []).map((m, idx) => ({ ...m, idx, selected: false }));
+          if (!items.length) {
+            slot.innerHTML = '';
+            showToast('No missing files pending return.');
+            return;
+          }
+          const renderModal = () => {
+            slot.innerHTML = `
+              <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:14px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                  <strong style="font-size:13px;">Return Missing Files (${items.filter(x => x.selected).length}/${items.length})</strong>
+                  <button type="button" class="btn btn-sm" onclick="document.getElementById('drawer-camera-slot').innerHTML=''">Close</button>
+                </div>
+                <div style="display:flex;gap:8px;margin-bottom:10px;">
+                  <input class="form-control" id="rm-quick-scan" placeholder="Scan barcode / Case / Matter to check..." />
+                  <button type="button" class="btn btn-sm btn-accent" id="rm-scan-btn">Match</button>
+                </div>
+                <div style="max-height:180px;overflow:auto;border:1px solid var(--border);border-radius:8px;background:var(--surface);">
+                  ${items.map(it => `
+                    <label style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid var(--border);font-size:12.5px;cursor:pointer;">
+                      <input type="checkbox" data-rm-idx="${it.idx}" ${it.selected ? 'checked' : ''} />
+                      <span><strong>${escapeHtml(it.case || it.matter || '-')}</strong> ${it.barcode ? `(${escapeHtml(it.barcode)})` : ''}</span>
+                    </label>
+                  `).join('')}
+                </div>
+                <div style="margin-top:10px;display:flex;justify-content:flex-end;gap:8px;">
+                  <button type="button" class="btn btn-sm" id="rm-select-all">Select All</button>
+                  <button type="button" class="btn btn-sm btn-primary" id="rm-submit-btn">Return Selected Files</button>
+                </div>
+              </div>
+            `;
+            slot.querySelectorAll('[data-rm-idx]').forEach(cb => {
+              cb.addEventListener('change', () => {
+                items[parseInt(cb.getAttribute('data-rm-idx'), 10)].selected = cb.checked;
+              });
+            });
+            const matchCode = (val) => {
+              const code = String(val || '').trim().toLowerCase();
+              if (!code) return;
+              let matched = 0;
+              items.forEach(it => {
+                if ([it.barcode, it.case, it.matter].some(v => v && String(v).toLowerCase() === code)) {
+                  it.selected = true;
+                  matched++;
+                }
+              });
+              if (!matched) showToast('No missing file matched: ' + val, true);
+              else showToast(`Matched ${matched} file(s)`);
+              renderModal();
+            };
+            const qInp = document.getElementById('rm-quick-scan');
+            if (qInp) qInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); matchCode(qInp.value); } });
+            const qBtn = document.getElementById('rm-scan-btn');
+            if (qBtn && qInp) qBtn.addEventListener('click', () => matchCode(qInp.value));
+            const allBtn = document.getElementById('rm-select-all');
+            if (allBtn) allBtn.addEventListener('click', () => { items.forEach(i => i.selected = true); renderModal(); });
+            const subBtn = document.getElementById('rm-submit-btn');
+            if (subBtn) subBtn.addEventListener('click', async () => {
+              const chosen = items.filter(i => i.selected).map(i => ({ matter: i.matter, case: i.case, barcode: i.barcode }));
+              if (!chosen.length) { showToast('Select at least one file to return', true); return; }
+              try {
+                await apiCall('casecentral.case_central.doctype.file_movement.file_movement.return_missing_files', {
+                  movement_name: name,
+                  files: JSON.stringify(chosen),
+                });
+                showToast('Missing files returned!');
+                openDocDrawer('File Movement', name);
+                if (state.activeView === 'doctype') loadDoctypeList(true);
+              } catch (err) { showToast(err.message, true); }
+            });
+          };
+          renderModal();
+        } catch (err) {
+          slot.innerHTML = `<p style="color:var(--danger);">${escapeHtml(err.message)}</p>`;
+        }
+      };
+      window._createPostalOrders = async (docname) => {
+        try {
+          await apiCall('casecentral.legal_documents.doctype.postal_order.postal_order.create_postal_orders', { doctype: 'Legal Notice', docname });
+          showToast('Postal Orders created!');
+        } catch (err) { showToast(err.message, true); }
+      };
+      window._apptStart = async (name) => {
+        try {
+          const ts = await apiCall('casecentral.case_central.doctype.customer_appointment.customer_appointment.make_timesheet', { source_name: name });
+          if (ts && ts.doctype === 'Timesheet') {
+            showToast('Opening Timesheet for appointment...');
+            openDocDrawer('Timesheet', null);
+          }
+        } catch (err) { showToast(err.message, true); }
+      };
+      window._apptCancel = async (name) => {
+        try {
+          await apiCall('casecentral.case_central.doctype.customer_appointment.customer_appointment.update_status', { appointment_id: name, status: 'Cancelled' });
+          showToast('Appointment cancelled');
+          openDocDrawer('Customer Appointment', name);
+        } catch (err) { showToast(err.message, true); }
+      };
+      window._createLegacyDoctype = async (tplName) => {
+        try {
+          showToast('Creating DocType...');
+          const dtName = await apiCall('casecentral.legal_documents.doctype.legal_templates.legal_templates.generate_new_doctype', { legal_template_name: tplName });
+          if (dtName) {
+            showToast(`DocType "${dtName}" created!`);
+            state.boot = await apiCall('casecentral.pwa.get_pwa_bootstrap');
+            renderShell();
+            openDocDrawer('Legal Templates', tplName);
+          }
+        } catch (err) { showToast(err.message, true); }
+      };
+      window._fetchBookByIsbn = async () => {
+        const isbnInp = document.querySelector('#drawer-body [data-field="isbn"]');
+        const isbn = isbnInp ? isbnInp.value.trim() : '';
+        if (!isbn) { showToast('Enter ISBN first', true); return; }
+        try {
+          const details = await apiCall('casecentral.case_central.doctype.book.book.fetch_book_details', { isbn });
+          if (details) {
+            Object.keys(details).forEach(k => {
+              const el = document.querySelector(`#drawer-body [data-field="${CSS.escape(k)}"]`);
+              if (el) el.value = details[k];
+            });
+            showToast('Book details fetched!');
+          }
+        } catch (err) { showToast(err.message, true); }
+      };
+      window._fetchInvoiceServices = async (invoiceName) => {
+        const slot = document.getElementById('drawer-camera-slot');
+        const matterInp = document.querySelector('#drawer-body [data-field="matter"]');
+        const matter = matterInp ? matterInp.value.trim() : '';
+        if (!matter) { showToast('Select Matter first', true); return; }
+        if (!slot) return;
+        slot.innerHTML = '<div class="card" style="margin-bottom:14px;"><div class="card-body">Fetching un-invoiced legal services...</div></div>';
+        try {
+          const items = await apiCall('casecentral.pwa.get_uninvoced_services_for_invoice', { matter });
+          const list = items || [];
+          if (!list.length) {
+            slot.innerHTML = '';
+            showToast('No un-invoiced Legal Service Entries found for ' + matter);
+            return;
+          }
+          slot.innerHTML = `
+            <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:14px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <strong style="font-size:13px;">Get Items from Legal Services (${list.length})</strong>
+                <button type="button" class="btn btn-sm" onclick="document.getElementById('drawer-camera-slot').innerHTML=''">Close</button>
+              </div>
+              <div style="max-height:180px;overflow:auto;border:1px solid var(--border);border-radius:8px;background:var(--surface);">
+                ${list.map((it, idx) => `
+                  <label style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid var(--border);font-size:12.5px;cursor:pointer;">
+                    <input type="checkbox" data-inv-svc="${idx}" checked />
+                    <span><strong>${escapeHtml(it.service || it.reference_name || '-')}</strong> <span style="color:var(--muted);">(${escapeHtml(it.reference_name || '')})</span></span>
+                  </label>
+                `).join('')}
+              </div>
+              <div style="margin-top:10px;display:flex;justify-content:flex-end;">
+                <button type="button" class="btn btn-sm btn-primary" id="inv-add-svcs-btn">Add Selected Services</button>
+              </div>
+            </div>
+          `;
+          document.getElementById('inv-add-svcs-btn').addEventListener('click', async () => {
+            const chosen = [];
+            slot.querySelectorAll('[data-inv-svc]:checked').forEach(cb => {
+              chosen.push(list[parseInt(cb.getAttribute('data-inv-svc'), 10)]);
+            });
+            if (!chosen.length) { showToast('Select at least one service', true); return; }
+            try {
+              const res = await apiCall('casecentral.pwa.add_legal_services_to_invoice', {
+                invoice_name: invoiceName || '',
+                matter,
+                checked_values: JSON.stringify(chosen),
+              });
+              showToast('Added Legal Services to Sales Invoice!');
+              if (res && res.name) openDocDrawer('Sales Invoice', res.name);
+            } catch (err) { showToast(err.message, true); }
+          });
+        } catch (err) {
+          slot.innerHTML = `<p style="color:var(--danger);">${escapeHtml(err.message)}</p>`;
+        }
+      };
+      window._openReport = (name) => {
+        stopCameraScanner();
+        state.activeView = 'reports';
+        state.activeDoctype = null;
+        setHash('#/reports');
+        setActiveNavHighlight();
+        renderReportsHub(name);
+      };
+
+      initApp();
+    })();
+  </script>
+</body>
+</html>
