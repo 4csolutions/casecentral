@@ -1,0 +1,52 @@
+{
+  "id": "/casecentral-app",
+  "name": "Case Central — Legal Practice Management",
+  "short_name": "Case Central",
+  "description": "Complete Legal Practice Management PWA: Matters, Cases, Hearings, File Movement, AI Legal Templates, Appointments, Billing, and Law Library.",
+  "start_url": "/casecentral-app",
+  "scope": "/casecentral-app",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#0f172a",
+  "background_color": "#0f172a",
+  "icons": [
+    {
+      "src": "/assets/casecentral/images/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/casecentral/images/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Cases & Hearings",
+      "short_name": "Cases",
+      "url": "/casecentral-app#cases",
+      "icons": [{ "src": "/assets/casecentral/images/pwa-192x192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Matters",
+      "short_name": "Matters",
+      "url": "/casecentral-app#matters",
+      "icons": [{ "src": "/assets/casecentral/images/pwa-192x192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "File Movement",
+      "short_name": "Files",
+      "url": "/casecentral-app#file-movement",
+      "icons": [{ "src": "/assets/casecentral/images/pwa-192x192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Legal Templates & AI",
+      "short_name": "Templates",
+      "url": "/casecentral-app#legal-templates",
+      "icons": [{ "src": "/assets/casecentral/images/pwa-192x192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}
