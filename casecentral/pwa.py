@@ -3,14 +3,46 @@
 
 import json
 import os
+from typing import Any
+
 import frappe
 from frappe import _
-from frappe.utils import today, add_days
+from frappe.utils import add_days, cint, today
 from werkzeug.wrappers import Response
 
+PROTECTED_DOC_FIELDS = frozenset({
+	"name",
+	"owner",
+	"creation",
+	"modified",
+	"modified_by",
+	"docstatus",
+	"idx",
+	"amended_from",
+})
 
-def _get_pwa_cache_version():
-	"""Derives a version string from code mtimes so any code edit auto-updates the PWA."""
+PROTECTED_CHILD_FIELDS = frozenset({
+	"owner",
+	"creation",
+	"modified",
+	"modified_by",
+	"docstatus",
+	"parent",
+	"parentfield",
+	"parenttype",
+})
+
+ALLOWED_PWA_REPORTS = frozenset({
+	"Case Diary",
+	"Case Central Metrics",
+	"Court Matters without Case",
+	"Matter Analytics",
+	"Case Task List",
+})
+
+
+def _get_pwa_cache_version() -> str:
+	"""Derives a version string from code mtimes so static asset updates auto-refresh the PWA."""
 	try:
 		app_html = frappe.get_app_path("casecentral", "www", "casecentral_app.html")
 		pwa_py = frappe.get_app_path("casecentral", "pwa.py")
@@ -18,13 +50,15 @@ def _get_pwa_cache_version():
 		m2 = int(os.path.getmtime(pwa_py)) if os.path.exists(pwa_py) else 0
 		return f"casecentral-pwa-{m1}-{m2}"
 	except Exception:
-		return "casecentral-pwa-v2"
+		return "casecentral-pwa-v3"
 
 
+# Only static, non-personalized assets are cached. Authenticated HTML pages
+# (/casecentral-app, /pwa) embed per-session CSRF tokens and user identity and
+# must never be served from a shared Service Worker cache.
 SERVICE_WORKER_TEMPLATE = r"""
 const CACHE_NAME = '__CACHE_VERSION__';
-const APP_SHELL_URLS = [
-  '/casecentral-app',
+const STATIC_ASSET_URLS = [
   '/assets/casecentral/manifest.webmanifest',
   '/assets/casecentral/images/pwa-192x192.png',
   '/assets/casecentral/images/pwa-512x512.png'
@@ -34,7 +68,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
       return Promise.allSettled(
-        APP_SHELL_URLS.map((url) => cache.add(url).catch(() => null))
+        STATIC_ASSET_URLS.map((url) => cache.add(url).catch(() => null))
       );
     }).then(() => self.skipWaiting())
   );
@@ -57,13 +91,13 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never cache API calls or authentication endpoints so Desk & PWA stay 100% synced
-  if (url.pathname.startsWith('/api/')) {
+  // Never cache API calls, auth endpoints, or personalized HTML shells
+  if (url.pathname.startsWith('/api/') || req.mode === 'navigate') {
     return;
   }
 
-  // Network-first for HTML navigation & Case Central assets so code updates appear immediately
-  if (req.mode === 'navigate' || url.pathname === '/casecentral-app' || url.pathname === '/pwa' || url.pathname.startsWith('/assets/casecentral/')) {
+  // Network-first for static Case Central assets only
+  if (url.pathname.startsWith('/assets/casecentral/')) {
     event.respondWith(
       fetch(req, { cache: 'no-store' })
         .then((res) => {
@@ -73,16 +107,16 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(req).then((cached) => cached || caches.match('/casecentral-app')))
+        .catch(() => caches.match(req))
     );
   }
 });
 """.strip()
 
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["GET"])
 def service_worker():
-	"""Serves the Case Central PWA Service Worker with root scope and auto-versioning."""
+	"""Serves the Case Central PWA Service Worker with auto-versioning."""
 	sw_code = SERVICE_WORKER_TEMPLATE.replace("__CACHE_VERSION__", _get_pwa_cache_version())
 	return Response(
 		sw_code,
@@ -153,7 +187,7 @@ MODULE_CATALOG = [
 		"title": "Legal Documents",
 		"icon": "file-text",
 		"doctypes": [
-			{"doctype": "Legal Templates", "label": "Legal Templates", "icon": "sparkles"},
+			{"doctype": "Legal Templates", "label": "Legal Templates", "icon": "file-text"},
 			{"doctype": "Legal Notice", "label": "Legal Notice", "icon": "mail"},
 			{"doctype": "Postal Order", "label": "Postal Order", "icon": "package"},
 		],
@@ -188,17 +222,65 @@ MODULE_CATALOG = [
 ]
 
 
-def _safe_count(doctype, filters=None):
+def _validate_doctype(doctype: Any) -> str:
+	"""Ensures doctype is a valid non-empty string referencing an existing DocType."""
+	if not isinstance(doctype, str) or not doctype.strip():
+		frappe.throw(_("Invalid DocType"))
+	if not frappe.db.exists("DocType", doctype):
+		frappe.throw(_("DocType {0} not found").format(doctype))
+	return doctype
+
+
+def _safe_count(doctype: str, filters: dict | None = None) -> int:
+	"""Permission-aware record count respecting User Permissions and if_owner."""
 	if not frappe.db.exists("DocType", doctype) or not frappe.has_permission(doctype, "read"):
 		return 0
 	try:
-		return frappe.db.count(doctype, filters=filters or {})
+		rows = frappe.get_list(
+			doctype,
+			filters=filters or {},
+			fields=["count(name) as total"],
+			limit=1,
+		)
+		return cint(rows[0].get("total")) if rows else 0
 	except Exception:
 		return 0
 
 
-@frappe.whitelist()
-def get_pwa_bootstrap():
+def _sanitize_doc_payload(meta, doc_data: dict, permitted_levels: set[int]) -> dict:
+	"""Filters client-supplied fields to editable fields at permitted permlevels."""
+	cleaned = {}
+	for key, val in doc_data.items():
+		if not isinstance(key, str) or key in PROTECTED_DOC_FIELDS:
+			continue
+		df = meta.get_field(key)
+		if not df:
+			continue
+		if (df.permlevel or 0) not in permitted_levels:
+			continue
+		if df.fieldtype == "Table":
+			if not isinstance(val, list):
+				continue
+			child_meta = frappe.get_meta(df.options)
+			sanitized_rows = []
+			for row in val:
+				if not isinstance(row, dict):
+					continue
+				clean_row = {}
+				for ck, cv in row.items():
+					if not isinstance(ck, str) or ck in PROTECTED_CHILD_FIELDS:
+						continue
+					if ck == "name" or child_meta.has_field(ck):
+						clean_row[ck] = cv
+				sanitized_rows.append(clean_row)
+			cleaned[key] = sanitized_rows
+		else:
+			cleaned[key] = val
+	return cleaned
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+def get_pwa_bootstrap() -> dict:
 	"""Returns permitted modules, doctypes, user info, and firm branding for the PWA."""
 	from casecentral.utils import get_firm_branding
 
@@ -232,8 +314,8 @@ def get_pwa_bootstrap():
 	}
 
 
-@frappe.whitelist()
-def get_dashboard_summary():
+@frappe.whitelist(methods=["GET", "POST"])
+def get_dashboard_summary() -> dict:
 	"""Returns live KPIs, upcoming hearings, and recent matters/cases for the PWA dashboard."""
 	today_str = today()
 	next_week = add_days(today_str, 7)
@@ -245,24 +327,32 @@ def get_dashboard_summary():
 		"active_cases": _safe_count("Case", {"status": ["in", ["Pending", "InProgress"]]}),
 		"open_tasks": _safe_count("Task", {"status": ["in", ["Open", "Working", "Pending Review"]]}),
 		"completed_tasks": _safe_count("Task", {"status": "Completed"}),
-		"files_out": _safe_count("File Movement", {"status": ["in", ["Taken Away", "Taken Away / Incoming Created", "Incoming Created", "Missing Files"]], "docstatus": 1}),
+		"files_out": _safe_count(
+			"File Movement",
+			{
+				"status": ["in", ["Taken Away", "Taken Away / Incoming Created", "Incoming Created", "Missing Files"]],
+				"docstatus": 1,
+			},
+		),
 		"appointments": _safe_count("Customer Appointment", {"status": ["in", ["Scheduled", "Open", "In-Progress"]]}),
 		"legal_templates": _safe_count("Legal Templates"),
 	}
 
-	def _group_counts(dt, field, extra_filters=None):
+	def _group_counts(dt: str, field: str, extra_filters: dict | None = None) -> list[dict]:
 		if not frappe.db.exists("DocType", dt) or not frappe.has_permission(dt, "read"):
 			return []
+		if not frappe.get_meta(dt).has_field(field):
+			return []
 		try:
-			from collections import Counter
 			rows = frappe.get_list(
 				dt,
 				filters=extra_filters or {},
-				fields=[field],
-				limit_page_length=500,
+				fields=[f"{field} as label", "count(name) as value"],
+				group_by=field,
+				order_by="value desc",
+				limit=8,
 			)
-			counts = Counter((r.get(field) or "Unassigned") for r in rows)
-			return [{"label": k, "value": v} for k, v in counts.most_common(8)]
+			return [{"label": r.get("label") or "Unassigned", "value": cint(r.get("value"))} for r in rows]
 		except Exception:
 			return []
 
@@ -310,13 +400,16 @@ def get_dashboard_summary():
 	}
 
 
-def _build_doctype_filter_meta(doctype, meta):
+def _build_doctype_filter_meta(doctype: str, meta) -> list[dict]:
 	"""Returns end-user friendly filter definitions for any DocType list view."""
+	current_year = cint(today()[:4]) or 2026
+	year_options = [""] + [str(y) for y in range(current_year, current_year - 10, -1)]
+
 	presets = {
 		"Case": [
 			{"fieldname": "customer_name", "label": "Client", "fieldtype": "Link", "options": "Customer"},
 			{"fieldname": "case_no", "label": "Case No", "fieldtype": "Data"},
-			{"fieldname": "case_year", "label": "Case Year", "fieldtype": "Select", "options": ["", "2026", "2025", "2024", "2023", "2022", "2021", "2020"]},
+			{"fieldname": "case_year", "label": "Case Year", "fieldtype": "Select", "options": year_options},
 			{"fieldname": "court", "label": "Court", "fieldtype": "Link", "options": "Court"},
 			{"fieldname": "case_type", "label": "Case Type", "fieldtype": "Link", "options": "Case Type"},
 			{"fieldname": "case_stage", "label": "Stage", "fieldtype": "Link", "options": "Case Stage"},
@@ -360,7 +453,7 @@ def _build_doctype_filter_meta(doctype, meta):
 			{"fieldname": "custom_matter", "label": "Matter", "fieldtype": "Link", "options": "Matter"},
 		],
 		"Legal Templates": [
-			{"fieldname": "_tpl_status", "label": "Template Status", "fieldtype": "Select", "options": [{"value": "", "label": "All"}, {"value": "ready_dt", "label": "DocType Created"}, {"value": "has_file", "label": "Ready for AI Studio"}, {"value": "draft", "label": "Needs File"}]},
+			{"fieldname": "_tpl_status", "label": "Template Status", "fieldtype": "Select", "options": [{"value": "", "label": "All"}, {"value": "ready_dt", "label": "DocType Created"}, {"value": "has_file", "label": "Template Uploaded"}, {"value": "draft", "label": "Needs File"}]},
 		],
 		"Caveat": [
 			{"fieldname": "matter", "label": "Matter", "fieldtype": "Link", "options": "Matter"},
@@ -381,26 +474,11 @@ def _build_doctype_filter_meta(doctype, meta):
 		for f in presets[doctype]:
 			fn = f["fieldname"]
 			if fn.startswith("_") or meta.has_field(fn) or fn == "name":
-				out.append(f)
-		if doctype == "Case":
-			# Populate Case Year dynamically from DB + preset recent years
-			try:
-				db_years = [str(y) for y in frappe.get_all("Case", pluck="case_year", distinct=True) if y]
-				merged = sorted(set(db_years) | {"2026", "2025", "2024", "2023"}, reverse=True)
-				for item in out:
-					if item["fieldname"] == "case_year":
-						item["options"] = [""] + merged
-			except Exception:
-				pass
-			# If Case uses customer instead of customer_name as Link, ensure Link targets customer
-			if meta.has_field("customer") and not meta.has_field("customer_name"):
-				for item in out:
-					if item["fieldname"] == "customer_name":
-						item["fieldname"] = "customer"
-			elif meta.has_field("customer"):
-				for item in out:
-					if item["fieldname"] == "customer_name":
-						item["fieldname"] = "customer"
+				out.append(dict(f))
+		if doctype == "Case" and meta.has_field("customer"):
+			for item in out:
+				if item["fieldname"] == "customer_name":
+					item["fieldname"] = "customer"
 		return out
 
 	# Generic fallback: expose up to 4 standard filter fields from DocType meta
@@ -418,17 +496,23 @@ def _build_doctype_filter_meta(doctype, meta):
 	return auto_filters
 
 
-@frappe.whitelist()
-def get_doctype_records(doctype, search=None, filters=None, limit=40, offset=0):
+@frappe.whitelist(methods=["GET", "POST"])
+def get_doctype_records(
+	doctype: str,
+	search: str | None = None,
+	filters: str | dict | None = None,
+	limit: int = 40,
+	offset: int = 0,
+) -> dict:
 	"""Lists records for any permitted Case Central DocType with search, smart filters, and list-view columns."""
-	if not frappe.db.exists("DocType", doctype):
-		frappe.throw(_("DocType {0} not found").format(doctype))
+	doctype = _validate_doctype(doctype)
 	if not frappe.has_permission(doctype, "read"):
 		frappe.throw(_("Not permitted to read {0}").format(doctype), frappe.PermissionError)
 
 	meta = frappe.get_meta(doctype)
 	if meta.issingle:
 		doc = frappe.get_doc(doctype)
+		doc.check_permission("read")
 		return {
 			"is_single": True,
 			"doc": doc.as_dict(),
@@ -439,11 +523,16 @@ def get_doctype_records(doctype, search=None, filters=None, limit=40, offset=0):
 
 	raw_filters = {}
 	if filters:
-		raw_filters = json.loads(filters) if isinstance(filters, str) else dict(filters)
+		parsed_raw = json.loads(filters) if isinstance(filters, str) else filters
+		if isinstance(parsed_raw, dict):
+			raw_filters = parsed_raw
 
 	parsed_filters = {}
-	for k, v in (raw_filters or {}).items():
-		if v in (None, ""):
+	for k, v in raw_filters.items():
+		if not isinstance(k, str) or v in (None, ""):
+			continue
+		# Prevent ORM filter operator injection via list/dict payloads
+		if not isinstance(v, (str, int, float)):
 			continue
 		if doctype == "Legal Templates" and k == "_tpl_status":
 			if v == "ready_dt":
@@ -462,10 +551,7 @@ def get_doctype_records(doctype, search=None, filters=None, limit=40, offset=0):
 		elif df and df.fieldtype == "Data":
 			parsed_filters[k] = ["like", f"%{str(v).strip()}%"]
 		elif df and df.fieldtype in ("Int", "Check"):
-			try:
-				parsed_filters[k] = int(v)
-			except Exception:
-				parsed_filters[k] = v
+			parsed_filters[k] = cint(v)
 		else:
 			parsed_filters[k] = v
 
@@ -500,11 +586,13 @@ def get_doctype_records(doctype, search=None, filters=None, limit=40, offset=0):
 			list_fields.append(ef)
 
 	or_filters = None
-	if search and search.strip():
+	if isinstance(search, str) and search.strip():
 		term = f"%{search.strip()}%"
 		or_filters = [["name", "like", term]]
 		for df in meta.fields:
-			if df.fieldtype in ("Data", "Link", "Select", "Small Text") and (df.in_list_view or df.in_standard_filter or df.fieldname == meta.title_field):
+			if df.fieldtype in ("Data", "Link", "Select", "Small Text") and (
+				df.in_list_view or df.in_standard_filter or df.fieldname == meta.title_field
+			):
 				or_filters.append([df.fieldname, "like", term])
 				if len(or_filters) >= 6:
 					break
@@ -515,8 +603,8 @@ def get_doctype_records(doctype, search=None, filters=None, limit=40, offset=0):
 		or_filters=or_filters,
 		fields=list_fields[:10],
 		order_by="modified desc",
-		limit_start=int(offset),
-		limit_page_length=min(int(limit), 100),
+		limit_start=max(cint(offset), 0),
+		limit=max(1, min(cint(limit) or 40, 100)),
 	)
 
 	return {
@@ -530,11 +618,12 @@ def get_doctype_records(doctype, search=None, filters=None, limit=40, offset=0):
 	}
 
 
-@frappe.whitelist()
-def get_doctype_meta_and_doc(doctype, name=None):
+@frappe.whitelist(methods=["GET", "POST"])
+def get_doctype_meta_and_doc(doctype: str, name: str | None = None) -> dict:
 	"""Returns editable field schema and optional document data for the PWA form drawer."""
-	if not frappe.db.exists("DocType", doctype):
-		frappe.throw(_("DocType {0} not found").format(doctype))
+	doctype = _validate_doctype(doctype)
+	if name is not None and not isinstance(name, str):
+		frappe.throw(_("Invalid document name"))
 
 	ptype = "read" if name else "create"
 	if not frappe.has_permission(doctype, ptype):
@@ -574,7 +663,7 @@ def get_doctype_meta_and_doc(doctype, name=None):
 		doc = frappe.get_doc(doctype, name)
 		doc.check_permission("read")
 		doc_dict = doc.as_dict()
-		if frappe.db.exists("DocType", "Legal Templates"):
+		if frappe.db.exists("DocType", "Legal Templates") and frappe.has_permission("Legal Templates", "read"):
 			linked_templates = frappe.get_list(
 				"Legal Templates",
 				filters={"related_doctype": doctype},
@@ -668,157 +757,151 @@ def get_doctype_meta_and_doc(doctype, name=None):
 	}
 
 
-@frappe.whitelist()
-def save_pwa_doc(doctype, doc_data):
-	"""Creates or updates a document from the PWA form drawer with permission enforcement."""
+@frappe.whitelist(methods=["POST"])
+def save_pwa_doc(doctype: str, doc_data: str | dict) -> dict:
+	"""Creates or updates a document from the PWA form drawer with permlevel & permission enforcement."""
+	doctype = _validate_doctype(doctype)
 	if isinstance(doc_data, str):
 		doc_data = json.loads(doc_data)
+	if not isinstance(doc_data, dict):
+		frappe.throw(_("Invalid document payload"))
 
 	meta = frappe.get_meta(doctype)
 	name = doc_data.get("name")
+	if name is not None and not isinstance(name, str):
+		frappe.throw(_("Invalid document name"))
 
 	if meta.issingle:
 		if not frappe.has_permission(doctype, "write"):
 			frappe.throw(_("Not permitted"), frappe.PermissionError)
 		doc = frappe.get_doc(doctype)
-		doc.update(doc_data)
+		permitted_levels = set(doc.get_permlevel_access("write"))
+		doc.update(_sanitize_doc_payload(meta, doc_data, permitted_levels))
 		doc.save()
 	elif name and frappe.db.exists(doctype, name):
 		doc = frappe.get_doc(doctype, name)
 		doc.check_permission("write")
-		doc.update(doc_data)
+		permitted_levels = set(doc.get_permlevel_access("write"))
+		doc.update(_sanitize_doc_payload(meta, doc_data, permitted_levels))
 		doc.save()
 	else:
 		if not frappe.has_permission(doctype, "create"):
 			frappe.throw(_("Not permitted"), frappe.PermissionError)
 		doc = frappe.new_doc(doctype)
-		doc.update(doc_data)
+		permitted_levels = set(doc.get_permlevel_access("write")) or {0}
+		doc.update(_sanitize_doc_payload(meta, doc_data, permitted_levels))
 		doc.insert()
 
-	frappe.db.commit()
+	# Keep Book & Lend Book status synchronized atomically within the same transaction
+	if doctype == "Lend Book" and doc.get("book_id"):
+		returned = bool(doc.get("return_date"))
+		if frappe.has_permission("Book", "write"):
+			frappe.db.set_value("Book", doc.book_id, "status", "Available" if returned else "Issued")
+		doc.db_set("status", "Returned" if returned else "Issued", update_modified=False)
+
 	return {"status": "success", "name": doc.name, "doc": doc.as_dict()}
 
 
-@frappe.whitelist()
-def submit_or_cancel_pwa_doc(doctype, name, action):
+@frappe.whitelist(methods=["POST"])
+def submit_or_cancel_pwa_doc(doctype: str, name: str, action: str) -> dict:
 	"""Submits or cancels a submittable document from the PWA."""
+	doctype = _validate_doctype(doctype)
+	if not isinstance(name, str) or not name.strip():
+		frappe.throw(_("Invalid document name"))
+	if action not in ("submit", "cancel"):
+		frappe.throw(_("Invalid action"))
+
 	doc = frappe.get_doc(doctype, name)
 	if action == "submit":
 		doc.check_permission("submit")
 		doc.submit()
-	elif action == "cancel":
+	else:
 		doc.check_permission("cancel")
 		doc.cancel()
-	else:
-		frappe.throw(_("Invalid action"))
 
-	frappe.db.commit()
 	return {"status": "success", "doc": doc.as_dict()}
 
 
-@frappe.whitelist()
-def get_case_diary(from_date=None, to_date=None, court=None):
-	"""Returns Case Diary hearing schedule for the PWA Reports view."""
-	if not frappe.has_permission("Case", "read"):
-		frappe.throw(_("Not permitted"), frappe.PermissionError)
-
-	filters = {}
-	if from_date and to_date:
-		filters["next_hearing_date"] = ["between", [from_date, to_date]]
-	elif from_date:
-		filters["next_hearing_date"] = [">=", from_date]
-	else:
-		filters["next_hearing_date"] = [">=", today()]
-
-	if court:
-		filters["court"] = court
-
-	return frappe.get_list(
-		"Case",
-		filters=filters,
-		fields=[
-			"name", "case_title", "court", "case_type", "case_no",
-			"next_hearing_date", "status", "petitioner", "respondent", "matter",
-		],
-		order_by="next_hearing_date asc",
-		limit=100,
-	)
-
-
-@frappe.whitelist()
-def lookup_barcode_for_pwa(barcode):
-	"""Resolves a scanned barcode or ID to a Case or Matter for File Movement in the PWA."""
-	if not frappe.has_permission("File Movement", "read"):
-		frappe.throw(_("Not permitted"), frappe.PermissionError)
-
-	code = (barcode or "").strip()
-	if not code:
-		return {"found": False}
-
-	if frappe.db.exists("Case", code):
-		case_doc = frappe.db.get_value("Case", code, ["name", "case_title", "matter", "status"], as_dict=True)
-		return {"found": True, "type": "Case", "record": case_doc}
-
-	if frappe.db.exists("Matter", code):
-		matter_doc = frappe.db.get_value("Matter", code, ["name", "customer_name", "status"], as_dict=True)
-		return {"found": True, "type": "Matter", "record": matter_doc}
-
-	return {"found": False, "message": _("No Case or Matter matched '{0}'").format(code)}
-
-
-@frappe.whitelist()
-def search_link_options(doctype, txt="", filters=None):
+@frappe.whitelist(methods=["GET", "POST"])
+def search_link_options(doctype: str, txt: str = "", filters: str | dict | None = None) -> list[dict]:
 	"""Returns quick Link field suggestions for mobile/desktop PWA form inputs."""
-	if not doctype or not frappe.db.exists("DocType", doctype):
+	if not isinstance(doctype, str) or not doctype or not frappe.db.exists("DocType", doctype):
 		return []
 	if not frappe.has_permission(doctype, "read"):
 		return []
 
-	parsed_filters = None
-	if filters:
-		parsed_filters = json.loads(filters) if isinstance(filters, str) else filters
-
 	meta = frappe.get_meta(doctype)
+	parsed_filters = {}
+	if filters:
+		raw = json.loads(filters) if isinstance(filters, str) else filters
+		if isinstance(raw, dict):
+			for k, v in raw.items():
+				if not isinstance(k, str) or (k != "name" and not meta.has_field(k)):
+					continue
+				if isinstance(v, (str, int, float)):
+					parsed_filters[k] = v
+				elif isinstance(v, list) and len(v) == 2 and v[0] in ("=", "!=") and isinstance(v[1], (str, int, float)):
+					parsed_filters[k] = v
+
 	fields = ["name"]
 	if meta.title_field and meta.title_field != "name":
 		fields.append(meta.title_field)
 
 	or_filters = None
-	if txt and txt.strip():
+	if isinstance(txt, str) and txt.strip():
 		term = f"%{txt.strip()}%"
 		or_filters = [["name", "like", term]]
 		if meta.title_field and meta.title_field != "name":
 			or_filters.append([meta.title_field, "like", term])
 
-	rows = frappe.get_list(doctype, filters=parsed_filters, or_filters=or_filters, fields=fields, limit=20, order_by="modified desc")
+	rows = frappe.get_list(
+		doctype,
+		filters=parsed_filters or None,
+		or_filters=or_filters,
+		fields=fields,
+		limit=20,
+		order_by="modified desc",
+	)
 	return [
 		{
 			"value": r.get("name"),
-			"label": r.get(meta.title_field) if (meta.title_field and r.get(meta.title_field) and r.get(meta.title_field) != r.get("name")) else r.get("name"),
+			"label": r.get(meta.title_field)
+			if (meta.title_field and r.get(meta.title_field) and r.get(meta.title_field) != r.get("name"))
+			else r.get("name"),
 		}
 		for r in rows
 	]
 
 
-@frappe.whitelist()
-def file_movement_pwa_action(name, action, items=None):
+@frappe.whitelist(methods=["POST"])
+def file_movement_pwa_action(name: str, action: str, items: str | None = None):
 	"""Executes File Movement lifecycle actions (create_incoming, cancel_incoming, scan) from PWA."""
-	if not frappe.has_permission("File Movement", "write"):
-		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	if not isinstance(action, str):
+		frappe.throw(_("Invalid File Movement action"))
 
 	from casecentral.case_central.doctype.file_movement import file_movement as fm_mod
+
+	if action == "scan":
+		if not frappe.has_permission("File Movement", "read"):
+			frappe.throw(_("Not permitted"), frappe.PermissionError)
+		return fm_mod.get_scan_information(items if isinstance(items, str) else "")
+
+	if not isinstance(name, str) or not name.strip():
+		frappe.throw(_("Invalid File Movement name"))
+
+	doc = frappe.get_doc("File Movement", name)
+	doc.check_permission("write")
+
 	if action == "create_incoming":
 		return fm_mod.create_incoming(name)
 	elif action == "cancel_incoming":
 		return fm_mod.cancel_incoming(name)
-	elif action == "scan":
-		return fm_mod.get_scan_information(items or "")
 	else:
 		frappe.throw(_("Invalid File Movement action"))
 
 
-@frappe.whitelist()
-def get_pwa_calendar_events(doctype, start, end):
+@frappe.whitelist(methods=["GET", "POST"])
+def get_pwa_calendar_events(doctype: str, start: str, end: str) -> list:
 	"""Returns calendar events for Case or Customer Appointment in the PWA."""
 	if doctype == "Case":
 		if not frappe.has_permission("Case", "read"):
@@ -833,58 +916,118 @@ def get_pwa_calendar_events(doctype, start, end):
 	return []
 
 
-@frappe.whitelist()
-def get_matter_billing_info(matter):
+@frappe.whitelist(methods=["GET", "POST"])
+def get_matter_billing_info(matter: str) -> dict:
 	"""Returns Matter billing summary (total billing, unpaid, advances) matching Desk."""
-	if not frappe.has_permission("Matter", "read", doc=matter):
-		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	if not isinstance(matter, str) or not matter.strip():
+		frappe.throw(_("Invalid Matter"))
 	doc = frappe.get_doc("Matter", matter)
+	doc.check_permission("read")
 	return doc.get_billing_info()
 
 
-@frappe.whitelist()
-def get_uninvoced_services_for_invoice(matter, company=None):
+@frappe.whitelist(methods=["GET", "POST"])
+def get_uninvoced_services_for_invoice(matter: str, company: str | None = None) -> list:
 	"""Returns uninvoiced Legal Service Entries for a Matter matching Sales Invoice Desk dialog."""
+	if not isinstance(matter, str) or not matter.strip():
+		frappe.throw(_("Invalid Matter"))
 	if not frappe.has_permission("Sales Invoice", "read"):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	matter_doc = frappe.get_doc("Matter", matter)
+	matter_doc.check_permission("read")
 	from casecentral.utils import get_uninvoced_legal_services
 	if not company:
 		company = frappe.defaults.get_user_default("Company") or frappe.db.get_single_value("Global Defaults", "default_company")
 	return get_uninvoced_legal_services(matter, company)
 
 
-@frappe.whitelist()
-def add_legal_services_to_invoice(invoice_name=None, matter=None, checked_values=None):
+@frappe.whitelist(methods=["POST"])
+def add_legal_services_to_invoice(
+	invoice_name: str | None = None,
+	matter: str | None = None,
+	checked_values: str | list | None = None,
+) -> dict:
 	"""Appends selected Legal Service Entries onto a draft Sales Invoice via set_legal_services."""
-	if not frappe.has_permission("Sales Invoice", "write"):
-		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	parsed = json.loads(checked_values) if isinstance(checked_values, str) else (checked_values or [])
+	if not isinstance(parsed, list) or not parsed:
+		frappe.throw(_("No legal services selected"))
+
 	if invoice_name:
+		if not isinstance(invoice_name, str):
+			frappe.throw(_("Invalid Sales Invoice name"))
 		doc = frappe.get_doc("Sales Invoice", invoice_name)
+		doc.check_permission("write")
+		if doc.docstatus != 0:
+			frappe.throw(_("Cannot modify a submitted or cancelled Sales Invoice"))
 	else:
+		if not frappe.has_permission("Sales Invoice", "create"):
+			frappe.throw(_("Not permitted"), frappe.PermissionError)
 		doc = frappe.new_doc("Sales Invoice")
 		if matter:
-			doc.matter = matter
-			doc.customer = frappe.db.get_value("Matter", matter, "customer")
+			matter_doc = frappe.get_doc("Matter", matter)
+			matter_doc.check_permission("read")
+			doc.matter = matter_doc.name
+			doc.customer = matter_doc.customer
+
 	if matter and not doc.get("matter"):
-		doc.matter = matter
-	doc.set("items", [])
-	doc.set_legal_services(parsed)
+		matter_doc = frappe.get_doc("Matter", matter)
+		matter_doc.check_permission("read")
+		doc.matter = matter_doc.name
+
+	# Map get_uninvoced_legal_services keys to CustomSalesInvoice.set_legal_services schema
+	mapped = []
+	for row in parsed:
+		if not isinstance(row, dict):
+			continue
+		item_code = row.get("item") or row.get("service")
+		if not item_code:
+			continue
+		mapped.append({
+			"item": item_code,
+			"dt": row.get("dt") or row.get("reference_type") or "Legal Service Entry",
+			"dn": row.get("dn") or row.get("reference_name") or "",
+			"qty": row.get("qty") or 1,
+			"rate": row.get("rate") or 0,
+			"income_account": row.get("income_account") or "",
+			"description": row.get("description") or "",
+		})
+
+	if not mapped:
+		frappe.throw(_("No valid legal services selected"))
+
+	doc.set_legal_services(mapped)
 	doc.save()
 	return {"name": doc.name}
 
 
-@frappe.whitelist()
-def get_case_stages_for_service(service=None, txt=""):
+@frappe.whitelist(methods=["GET", "POST"])
+def get_case_stages_for_service(service: str | None = None, txt: str = "") -> list[dict]:
 	"""Returns Case Stages allowed for a Service matching Case Desk set_query."""
+	if not frappe.has_permission("Case Stage", "read"):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	from casecentral.case_central.doctype.case.case import get_case_stage
-	rows = get_case_stage("Case Stage", txt or "", "name", 0, 30, {"service": service} if service else {})
+	safe_txt = txt if isinstance(txt, str) else ""
+	rows = get_case_stage("Case Stage", safe_txt, "name", 0, 30, {"service": service} if service else {})
 	return [{"value": r[0], "label": r[0]} for r in (rows or [])]
 
 
-@frappe.whitelist()
-def get_pwa_report_meta(report_name):
+def _check_report_permission(report_name: str):
+	"""Verifies the current user is permitted to read the given Report and its reference DocType."""
+	if report_name not in ALLOWED_PWA_REPORTS:
+		frappe.throw(_("Report {0} is not supported in PWA").format(report_name))
+	if not frappe.db.exists("Report", report_name):
+		frappe.throw(_("Report {0} not found").format(report_name))
+	report_doc = frappe.get_doc("Report", report_name)
+	if not report_doc.is_permitted():
+		frappe.throw(_("Not permitted to access report {0}").format(report_name), frappe.PermissionError)
+	if report_doc.ref_doctype and not frappe.has_permission(report_doc.ref_doctype, "read"):
+		frappe.throw(_("Not permitted to read {0}").format(report_doc.ref_doctype), frappe.PermissionError)
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+def get_pwa_report_meta(report_name: str) -> dict:
 	"""Returns filter metadata and default filter values for Case Central reports."""
+	_check_report_permission(report_name)
 	today_str = today()
 	default_company = frappe.defaults.get_user_default("Company") or frappe.db.get_single_value("Global Defaults", "default_company") or ""
 	if report_name == "Case Diary":
@@ -907,7 +1050,7 @@ def get_pwa_report_meta(report_name):
 		fy_names = []
 		default_fy = ""
 		try:
-			fys = frappe.get_all(
+			fys = frappe.get_list(
 				"Fiscal Year",
 				filters={"disabled": 0},
 				fields=["name", "year_start_date"],
@@ -915,7 +1058,6 @@ def get_pwa_report_meta(report_name):
 				limit=10,
 			)
 			fy_names = [f["name"] for f in fys if f.get("name")]
-			# Prefer non-test fiscal year if present
 			non_test = [f["name"] for f in fys if f.get("name") and not str(f["name"]).startswith("_Test")]
 			default_fy = non_test[0] if non_test else (fy_names[0] if fy_names else "")
 		except Exception:
@@ -953,24 +1095,15 @@ def get_pwa_report_meta(report_name):
 	return {"filters": []}
 
 
-@frappe.whitelist()
-def run_pwa_report(report_name, filters=None):
-	"""Runs any of the Case Central Query/Script Reports inside the PWA."""
-	allowed_reports = {
-		"Case Diary",
-		"Case Central Metrics",
-		"Court Matters without Case",
-		"Matter Analytics",
-		"Case Task List",
-	}
-	if report_name not in allowed_reports:
-		frappe.throw(_("Report {0} is not supported in PWA").format(report_name))
-
-	if not frappe.db.exists("Report", report_name):
-		frappe.throw(_("Report {0} not found").format(report_name))
+@frappe.whitelist(methods=["GET", "POST"])
+def run_pwa_report(report_name: str, filters: str | dict | None = None) -> dict:
+	"""Runs any permitted Case Central Query/Script Report inside the PWA."""
+	_check_report_permission(report_name)
 
 	from frappe.desk.query_report import run as run_report
-	parsed_filters = json.loads(filters) if isinstance(filters, str) else (filters or {})
+	from frappe.utils.safe_exec import ServerScriptNotEnabled
+
+	parsed_filters = json.loads(filters) if isinstance(filters, str) else (dict(filters) if isinstance(filters, dict) else {})
 	meta_info = get_pwa_report_meta(report_name)
 	for fdef in meta_info.get("filters", []):
 		fn = fdef["fieldname"]
@@ -982,7 +1115,6 @@ def run_pwa_report(report_name, filters=None):
 			if isinstance(val, str):
 				parsed_filters[fn] = [x.strip() for x in val.split(",") if x.strip()] if val.strip() else []
 
-	from frappe.utils.safe_exec import ServerScriptNotEnabled
 	try:
 		res = run_report(report_name, filters=parsed_filters)
 		return {
@@ -990,34 +1122,30 @@ def run_pwa_report(report_name, filters=None):
 			"result": res.get("result") or [],
 		}
 	except ServerScriptNotEnabled:
-		pass
-	except frappe.exceptions.ValidationError:
-		raise
-	except Exception:
-		pass
-	slug_map = {
-		"Case Diary": "casecentral.case_central.report.case_diary.case_diary",
-		"Case Central Metrics": "casecentral.case_central.report.case_central_metrics.case_central_metrics",
-		"Court Matters without Case": "casecentral.case_central.report.court_matters_without_case.court_matters_without_case",
-		"Matter Analytics": "casecentral.case_central.report.matter_analytics.matter_analytics",
-	}
-	mod_path = slug_map.get(report_name)
-	if not mod_path:
-		frappe.throw(_("Unable to execute report {0}").format(report_name))
-	mod = frappe.get_module(mod_path)
-	out = mod.execute(frappe._dict(parsed_filters))
-	cols = out[0] if isinstance(out, (list, tuple)) and len(out) > 0 else []
-	rows = out[1] if isinstance(out, (list, tuple)) and len(out) > 1 else []
-	return {
-		"columns": cols or [],
-		"result": rows or [],
-	}
+		# Permissions were already verified via _check_report_permission above
+		slug_map = {
+			"Case Diary": "casecentral.case_central.report.case_diary.case_diary",
+			"Case Central Metrics": "casecentral.case_central.report.case_central_metrics.case_central_metrics",
+			"Court Matters without Case": "casecentral.case_central.report.court_matters_without_case.court_matters_without_case",
+			"Matter Analytics": "casecentral.case_central.report.matter_analytics.matter_analytics",
+		}
+		mod_path = slug_map.get(report_name)
+		if not mod_path:
+			frappe.throw(_("Unable to execute report {0}").format(report_name))
+		mod = frappe.get_module(mod_path)
+		out = mod.execute(frappe._dict(parsed_filters))
+		cols = out[0] if isinstance(out, (list, tuple)) and len(out) > 0 else []
+		rows = out[1] if isinstance(out, (list, tuple)) and len(out) > 1 else []
+		return {
+			"columns": cols or [],
+			"result": rows or [],
+		}
 
 
-@frappe.whitelist()
-def get_generate_docx_options():
+@frappe.whitelist(methods=["GET", "POST"])
+def get_generate_docx_options() -> dict:
 	"""Returns Legal Templates with template files and selectable DocTypes for generating .docx documents."""
-	if not frappe.db.exists("DocType", "Legal Templates"):
+	if not frappe.db.exists("DocType", "Legal Templates") or not frappe.has_permission("Legal Templates", "read"):
 		return {"templates": [], "doctypes": []}
 
 	templates = frappe.get_list(
@@ -1048,11 +1176,13 @@ def get_generate_docx_options():
 	}
 
 
-@frappe.whitelist()
-def search_pwa_everything(query=""):
-	"""Searches across Case Central DocTypes by ID, title, case number, matter ID, or client name."""
-	q = (query or "").strip()
-	if not q or len(q) < 1:
+@frappe.whitelist(methods=["GET", "POST"])
+def search_pwa_everything(query: str = "") -> list[dict]:
+	"""Searches across permitted Case Central DocTypes by ID, title, case number, matter ID, or client name."""
+	if not isinstance(query, str):
+		return []
+	q = query.strip()
+	if len(q) < 2:
 		return []
 
 	term = f"%{q}%"
