@@ -28,14 +28,14 @@ import { IonTabBar, IonTabButton } from "@ionic/vue"
 const route = useRoute()
 
 const tabItems = [
-	{ name: "Home", title: "Home", icon: "home", route: "/casecentral/home", path: "/home" },
-	{ name: "CasesTab", title: "Cases", icon: "briefcase", route: "/casecentral/cases", path: "/cases" },
-	{ name: "MattersTab", title: "Matters", icon: "folder", route: "/casecentral/matters", path: "/matters" },
-	{ name: "Reports", title: "Diary", icon: "calendar", route: "/casecentral/reports", path: "/reports" },
-	{ name: "Apps", title: "More", icon: "grid", route: "/casecentral/apps", path: "/apps" },
+	{ name: "Home", title: "Home", icon: "home", route: "/home" },
+	{ name: "CasesTab", title: "Cases", icon: "briefcase", route: "/cases" },
+	{ name: "MattersTab", title: "Matters", icon: "folder", route: "/matters" },
+	{ name: "Reports", title: "Diary", icon: "calendar", route: "/reports" },
+	{ name: "Apps", title: "More", icon: "grid", route: "/apps" },
 ]
 
 function isActive(item) {
-	return route.path === item.path || route.name === item.name
+	return route.path === item.route || route.name === item.name
 }
 </script>
