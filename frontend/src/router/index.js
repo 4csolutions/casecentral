@@ -78,6 +78,10 @@ const routes = [
 		name: "DocFormEdit",
 		component: () => import("@/views/DocFormView.vue"),
 	},
+	{
+		path: "/:pathMatch(.*)*",
+		redirect: "/home",
+	},
 ]
 
 const router = createRouter({
