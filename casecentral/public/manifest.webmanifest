@@ -2,7 +2,7 @@
   "id": "/casecentral-app",
   "name": "Case Central — Legal Practice Management",
   "short_name": "Case Central",
-  "description": "Complete Legal Practice Management PWA: Matters, Cases, Hearings, File Movement, AI Legal Templates, Appointments, Billing, and Law Library.",
+  "description": "Complete Legal Practice Management PWA: Matters, Cases, Hearings, File Movement, Legal Templates, Appointments, Billing, and Law Library.",
   "start_url": "/casecentral-app",
   "scope": "/casecentral-app",
   "display": "standalone",
@@ -43,7 +43,7 @@
       "icons": [{ "src": "/assets/casecentral/images/pwa-192x192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
-      "name": "Legal Templates & AI",
+      "name": "Legal Templates",
       "short_name": "Templates",
       "url": "/casecentral-app#legal-templates",
       "icons": [{ "src": "/assets/casecentral/images/pwa-192x192.png", "sizes": "192x192", "type": "image/png" }]
