@@ -1,0 +1,12 @@
+{
+  "private": true,
+  "name": "casecentral",
+  "description": "Case Central Legal Practice Management for Frappe/ERPNext",
+  "scripts": {
+    "postinstall": "yarn install-pwa-deps",
+    "install-pwa-deps": "cd frontend && yarn install --check-files",
+    "dev-pwa": "cd frontend && yarn dev",
+    "build": "yarn build-pwa",
+    "build-pwa": "cd frontend && yarn build"
+  }
+}
