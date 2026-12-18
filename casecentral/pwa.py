@@ -59,7 +59,7 @@ def _get_pwa_cache_version() -> str:
 SERVICE_WORKER_TEMPLATE = r"""
 const CACHE_NAME = '__CACHE_VERSION__';
 const STATIC_ASSET_URLS = [
-  '/assets/casecentral/manifest.webmanifest',
+  '/assets/casecentral/frontend/manifest.webmanifest',
   '/assets/casecentral/images/pwa-192x192.png',
   '/assets/casecentral/images/pwa-512x512.png'
 ];
@@ -122,7 +122,7 @@ def service_worker():
 		sw_code,
 		mimetype="application/javascript",
 		headers={
-			"Service-Worker-Allowed": "/casecentral-app",
+			"Service-Worker-Allowed": "/casecentral",
 			"Cache-Control": "no-cache, no-store, must-revalidate",
 		},
 	)

@@ -81,7 +81,7 @@ const routes = [
 ]
 
 const router = createRouter({
-	history: createWebHistory("/casecentral-app"),
+	history: createWebHistory("/casecentral"),
 	routes,
 })
 

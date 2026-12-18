@@ -28,11 +28,11 @@ import { IonTabBar, IonTabButton } from "@ionic/vue"
 const route = useRoute()
 
 const tabItems = [
-	{ name: "Home", title: "Home", icon: "home", route: "/casecentral-app/home", path: "/home" },
-	{ name: "CasesTab", title: "Cases", icon: "briefcase", route: "/casecentral-app/cases", path: "/cases" },
-	{ name: "MattersTab", title: "Matters", icon: "folder", route: "/casecentral-app/matters", path: "/matters" },
-	{ name: "Reports", title: "Diary", icon: "calendar", route: "/casecentral-app/reports", path: "/reports" },
-	{ name: "Apps", title: "More", icon: "grid", route: "/casecentral-app/apps", path: "/apps" },
+	{ name: "Home", title: "Home", icon: "home", route: "/casecentral/home", path: "/home" },
+	{ name: "CasesTab", title: "Cases", icon: "briefcase", route: "/casecentral/cases", path: "/cases" },
+	{ name: "MattersTab", title: "Matters", icon: "folder", route: "/casecentral/matters", path: "/matters" },
+	{ name: "Reports", title: "Diary", icon: "calendar", route: "/casecentral/reports", path: "/reports" },
+	{ name: "Apps", title: "More", icon: "grid", route: "/casecentral/apps", path: "/apps" },
 ]
 
 function isActive(item) {

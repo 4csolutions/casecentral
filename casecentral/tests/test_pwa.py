@@ -15,10 +15,11 @@ class TestCaseCentralPWA(IntegrationTestCase):
 	def test_service_worker_does_not_cache_auth_shell(self):
 		resp = pwa.service_worker()
 		self.assertEqual(resp.mimetype, "application/javascript")
-		self.assertEqual(resp.headers.get("Service-Worker-Allowed"), "/casecentral-app")
+		self.assertEqual(resp.headers.get("Service-Worker-Allowed"), "/casecentral")
 		body = resp.get_data(as_text=True)
+		self.assertNotIn("'/casecentral'", body)
 		self.assertNotIn("'/casecentral-app'", body)
-		self.assertIn("'/assets/casecentral/manifest.webmanifest'", body)
+		self.assertIn("'/assets/casecentral/frontend/manifest.webmanifest'", body)
 
 	def test_bootstrap_respects_permissions(self):
 		frappe.set_user("Administrator")

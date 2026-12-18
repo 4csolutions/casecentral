@@ -72,5 +72,12 @@ router.isReady().then(async () => {
 			window.frappe.boot = boot
 		} catch (_) {}
 	}
+	if ("serviceWorker" in navigator) {
+		navigator.serviceWorker
+			.register("/api/method/casecentral.pwa.service_worker", {
+				scope: "/casecentral",
+			})
+			.catch(() => {})
+	}
 	app.mount("#app")
 })
