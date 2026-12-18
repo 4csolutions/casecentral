@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+		/>
+		<title>Case Central</title>
+
+		<meta name="apple-mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-title" content="Case Central" />
+		<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+		<meta name="theme-color" content="#ffffff" />
+
+		<link
+			rel="icon"
+			type="image/png"
+			sizes="192x192"
+			href="/assets/casecentral/images/pwa-192x192.png"
+		/>
+		<link
+			rel="apple-touch-icon"
+			href="/assets/casecentral/images/pwa-192x192.png"
+		/>
+	</head>
+	<body class="antialiased">
+		<div id="app"></div>
+		<div id="modals"></div>
+		<div id="popovers"></div>
+
+		<script>
+			window.csrf_token = {{ csrf_token | tojson }}
+			window.site_name = {{ site_name | tojson }}
+			if (!window.frappe) window.frappe = {}
+			window.frappe.boot = {{ boot | tojson }}
+		</script>
+
+		<script type="module" src="/src/main.js"></script>
+	</body>
+</html>

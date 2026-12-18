@@ -1,0 +1,13 @@
+:root {
+	--ion-background-color: #f4f5f6;
+	--ion-font-family: "InterVar", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+	--ion-tab-bar-color-selected: #171717;
+	--ion-tab-bar-background-focused: #e5e7eb;
+
+	--ion-color-primary: #171717;
+	--ion-color-primary-rgb: 23, 23, 23;
+	--ion-color-primary-contrast: #ffffff;
+	--ion-color-primary-contrast-rgb: 255, 255, 255;
+	--ion-color-primary-shade: #0f0f0f;
+	--ion-color-primary-tint: #2e2e2e;
+}

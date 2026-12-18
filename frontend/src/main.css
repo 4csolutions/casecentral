@@ -1,0 +1,28 @@
+@import "frappe-ui/src/style.css";
+
+ion-modal {
+	--height: auto;
+}
+
+input:disabled {
+	-webkit-text-fill-color: var(--tw-text-color);
+	opacity: 0.9;
+	color: var(--tw-text-color);
+}
+
+input::-webkit-date-and-time-value {
+	text-align: start;
+}
+
+body {
+	-webkit-tap-highlight-color: transparent;
+}
+
+.hide-scrollbar::-webkit-scrollbar {
+	display: none;
+}
+
+.hide-scrollbar {
+	-ms-overflow-style: none;
+	scrollbar-width: none;
+}
