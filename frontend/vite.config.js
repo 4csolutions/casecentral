@@ -17,7 +17,7 @@ export default defineConfig({
 		frappeui(),
 		VitePWA({
 			registerType: "autoUpdate",
-			injectRegister: "auto",
+			injectRegister: null,
 			workbox: {
 				navigateFallback: null,
 				globPatterns: ["**/*.{js,css,png,svg,woff2}"],
@@ -27,9 +27,9 @@ export default defineConfig({
 				display: "standalone",
 				name: "Case Central — Legal Practice Management",
 				short_name: "Case Central",
-				start_url: "/casecentral-app",
-				scope: "/casecentral-app",
-				id: "/casecentral-app",
+				start_url: "/casecentral",
+				scope: "/casecentral",
+				id: "/casecentral",
 				description:
 					"Legal Practice Management PWA: Clients, Matters, Cases, Hearings, Case Diary, File Movement, Appointments, and Billing.",
 				theme_color: "#ffffff",

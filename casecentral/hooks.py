@@ -338,9 +338,12 @@ add_to_apps_screen = [
 website_route_rules = [
     {"from_route": "/case/<name>", "to_route": "case_detail"},
     {"from_route": "/matter/<name>", "to_route": "matter_detail"},
-    {"from_route": "/casecentral-app", "to_route": "casecentral_app"},
-    {"from_route": "/casecentral-app/<path:app_path>", "to_route": "casecentral_app"},
-    {"from_route": "/pwa", "to_route": "casecentral_app"},
-    {"from_route": "/pwa/<path:app_path>", "to_route": "casecentral_app"},
+    {"from_route": "/casecentral", "to_route": "casecentral_app"},
+    {"from_route": "/casecentral/<path:app_path>", "to_route": "casecentral_app"},
+]
+
+website_redirects = [
+    {"source": "/casecentral-app", "target": "/casecentral"},
+    {"source": "/pwa", "target": "/casecentral"},
 ]
 
