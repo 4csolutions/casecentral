@@ -434,6 +434,50 @@ def get_dashboard_summary() -> dict:
 	}
 
 
+@frappe.whitelist(methods=["GET", "POST"])
+def get_home_today() -> dict:
+	"""Returns Today's Appointments and Today's Hearings for the Home screen."""
+	today_str = today()
+
+	todays_appointments = []
+	if frappe.db.exists("DocType", "Customer Appointment") and frappe.has_permission("Customer Appointment", "read"):
+		appt_meta = frappe.get_meta("Customer Appointment")
+		appt_fields = [
+			f
+			for f in ["name", "customer", "customer_name", "employee", "appointment_date", "appointment_time", "status", "google_meet_link"]
+			if f == "name" or appt_meta.has_field(f)
+		]
+		todays_appointments = frappe.get_list(
+			"Customer Appointment",
+			filters={"appointment_date": today_str, "status": ["!=", "Cancelled"]},
+			fields=appt_fields,
+			order_by="appointment_time asc" if appt_meta.has_field("appointment_time") else "modified desc",
+			limit=25,
+		)
+
+	todays_hearings = []
+	if frappe.db.exists("DocType", "Case") and frappe.has_permission("Case", "read"):
+		case_meta = frappe.get_meta("Case")
+		case_fields = [
+			f
+			for f in ["name", "case_title", "court", "case_stage", "next_hearing_date", "status", "customer_name"]
+			if f == "name" or case_meta.has_field(f)
+		]
+		todays_hearings = frappe.get_list(
+			"Case",
+			filters={"next_hearing_date": today_str},
+			fields=case_fields,
+			order_by="modified desc",
+			limit=25,
+		)
+
+	return {
+		"today": today_str,
+		"todays_appointments": todays_appointments,
+		"todays_hearings": todays_hearings,
+	}
+
+
 def _build_doctype_filter_meta(doctype: str, meta) -> list[dict]:
 	"""Returns end-user friendly filter definitions for any DocType list view."""
 	current_year = cint(today()[:4]) or 2026

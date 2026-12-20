@@ -33,6 +33,22 @@ export function hydrateBootstrapFromBoot() {
 }
 
 let lastDashboardFetchAt = 0
+let lastHomeTodayFetchAt = 0
+
+export const homeTodayResource = createResource({
+	url: "casecentral.pwa.get_home_today",
+	cache: "casecentral:home_today",
+	onSuccess() {
+		lastHomeTodayFetchAt = Date.now()
+	},
+})
+
+export function refreshHomeTodayIfStale(force = false) {
+	if (force || !homeTodayResource.data || Date.now() - lastHomeTodayFetchAt > 30000) {
+		return homeTodayResource.reload()
+	}
+	return Promise.resolve(homeTodayResource.data)
+}
 
 export const dashboardResource = createResource({
 	url: "casecentral.pwa.get_dashboard_summary",

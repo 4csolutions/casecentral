@@ -67,31 +67,68 @@
 					</div>
 				</div>
 
-				<!-- KPI Grid -->
-				<div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-					<button
-						v-for="kpi in kpiCards"
-						:key="kpi.doctype"
-						type="button"
-						class="bg-white rounded-xl border border-gray-200 p-3.5 text-left shadow-sm active:scale-[0.98] transition"
-						@click="openList(kpi.doctype)"
-					>
-						<div class="text-xs font-medium text-gray-500 truncate">{{ kpi.label }}</div>
-						<div class="mt-1 text-2xl font-bold text-gray-900">
-							{{ kpi.value }}
-							<span v-if="kpi.sub !== undefined" class="text-xs font-normal text-gray-400">
-								/ {{ kpi.sub }}
-							</span>
-						</div>
-					</button>
-				</div>
-
-				<!-- Upcoming Hearings -->
+				<!-- Today's Appointments -->
 				<div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
 					<div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
-						<span class="text-sm font-semibold text-gray-900">
-							Upcoming Hearings (7 Days)
-						</span>
+						<div class="flex items-center gap-2">
+							<span class="text-sm font-semibold text-gray-900">
+								Today's Appointments
+							</span>
+							<Badge v-if="todaysAppointments.length" theme="blue" variant="subtle" size="sm">
+								{{ todaysAppointments.length }}
+							</Badge>
+						</div>
+						<button
+							type="button"
+							class="text-xs font-medium text-blue-600 hover:underline"
+							@click="openList('Customer Appointment')"
+						>
+							View All
+						</button>
+					</div>
+
+					<div v-if="todaysAppointments.length" class="divide-y divide-gray-100">
+						<button
+							v-for="a in todaysAppointments"
+							:key="a.name"
+							type="button"
+							class="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-gray-50"
+							@click="openDoc('Customer Appointment', a.name)"
+						>
+							<div class="min-w-0">
+								<div class="text-sm font-semibold text-gray-900 truncate">
+									{{ a.customer_name || a.customer || a.name }}
+								</div>
+								<div class="text-xs text-gray-500 truncate mt-0.5">
+									{{ a.employee || a.name }}
+								</div>
+							</div>
+							<div class="text-right shrink-0 space-y-1">
+								<div v-if="a.appointment_time" class="text-xs font-medium text-gray-700">
+									{{ String(a.appointment_time).slice(0, 5) }}
+								</div>
+								<StatusBadge :status="a.status" />
+							</div>
+						</button>
+					</div>
+					<EmptyState
+						v-else
+						icon="clock"
+						message="No appointments scheduled for today"
+					/>
+				</div>
+
+				<!-- Today's Hearings -->
+				<div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+					<div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+						<div class="flex items-center gap-2">
+							<span class="text-sm font-semibold text-gray-900">
+								Today's Hearings
+							</span>
+							<Badge v-if="todaysHearings.length" theme="blue" variant="subtle" size="sm">
+								{{ todaysHearings.length }}
+							</Badge>
+						</div>
 						<button
 							type="button"
 							class="text-xs font-medium text-blue-600 hover:underline"
@@ -101,9 +138,9 @@
 						</button>
 					</div>
 
-					<div v-if="upcomingHearings.length" class="divide-y divide-gray-100">
+					<div v-if="todaysHearings.length" class="divide-y divide-gray-100">
 						<button
-							v-for="c in upcomingHearings"
+							v-for="c in todaysHearings"
 							:key="c.name"
 							type="button"
 							class="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-gray-50"
@@ -114,13 +151,12 @@
 									{{ c.case_title || c.name }}
 								</div>
 								<div class="text-xs text-gray-500 truncate mt-0.5">
-									{{ c.court || "—" }} · {{ c.customer_name || c.name }}
+									{{ c.court || "—" }}
+									<span v-if="c.case_stage"> · {{ c.case_stage }}</span>
+									<span v-else-if="c.customer_name"> · {{ c.customer_name }}</span>
 								</div>
 							</div>
 							<div class="text-right shrink-0 space-y-1">
-								<div class="text-xs font-medium text-gray-700">
-									{{ c.next_hearing_date }}
-								</div>
 								<StatusBadge :status="c.status" />
 							</div>
 						</button>
@@ -128,71 +164,8 @@
 					<EmptyState
 						v-else
 						icon="calendar"
-						message="No hearings in the next 7 days"
+						message="No hearings scheduled for today"
 					/>
-				</div>
-
-				<!-- Recent Matters -->
-				<div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-					<div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
-						<span class="text-sm font-semibold text-gray-900">Recent Matters</span>
-						<button
-							type="button"
-							class="text-xs font-medium text-blue-600 hover:underline"
-							@click="openList('Matter')"
-						>
-							View All
-						</button>
-					</div>
-					<div v-if="recentMatters.length" class="divide-y divide-gray-100">
-						<button
-							v-for="m in recentMatters"
-							:key="m.name"
-							type="button"
-							class="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-gray-50"
-							@click="openDoc('Matter', m.name)"
-						>
-							<div class="min-w-0">
-								<div class="text-sm font-semibold text-gray-900 truncate">
-									{{ m.customer_name || m.name }}
-								</div>
-								<div class="text-xs text-gray-500 truncate mt-0.5">
-									{{ m.name }} · {{ m.service || m.matter_type || "Matter" }}
-								</div>
-							</div>
-							<StatusBadge :status="m.status" />
-						</button>
-					</div>
-					<EmptyState v-else icon="folder" message="No recent matters" />
-				</div>
-
-				<!-- Charts -->
-				<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-					<div
-						v-for="chart in chartCards"
-						:key="chart.title"
-						class="bg-white rounded-xl border border-gray-200 p-4 shadow-sm"
-					>
-						<div class="text-sm font-semibold text-gray-900 mb-3">{{ chart.title }}</div>
-						<div v-if="chart.rows.length" class="space-y-2.5">
-							<div v-for="row in chart.rows" :key="row.label">
-								<div class="flex justify-between text-xs mb-1">
-									<span class="text-gray-600 truncate pr-2">{{ row.label }}</span>
-									<span class="font-semibold text-gray-900">{{ row.value }}</span>
-								</div>
-								<div class="h-1.5 bg-gray-100 rounded-full overflow-hidden">
-									<div
-										class="h-full rounded-full"
-										:style="{
-											width: `${Math.round((row.value / chart.max) * 100)}%`,
-											backgroundColor: chart.color,
-										}"
-									/>
-								</div>
-							</div>
-						</div>
-						<div v-else class="text-xs text-gray-400">No data yet</div>
-					</div>
 				</div>
 			</div>
 		</template>
@@ -206,7 +179,7 @@ import { call } from "@/utils/frappe"
 import BaseLayout from "@/components/BaseLayout.vue"
 import StatusBadge from "@/components/StatusBadge.vue"
 import EmptyState from "@/components/EmptyState.vue"
-import { dashboardResource, refreshDashboardIfStale } from "@/data/bootstrap"
+import { homeTodayResource, refreshHomeTodayIfStale } from "@/data/bootstrap"
 
 const router = useRouter()
 const boot = inject("$boot")
@@ -217,9 +190,8 @@ const searching = ref(false)
 let searchTimer = null
 
 const branding = computed(() => boot?.data?.branding || {})
-const kpis = computed(() => dashboardResource.data?.kpis || {})
-const upcomingHearings = computed(() => dashboardResource.data?.upcoming_hearings || [])
-const recentMatters = computed(() => dashboardResource.data?.recent_matters || [])
+const todaysAppointments = computed(() => homeTodayResource.data?.todays_appointments || [])
+const todaysHearings = computed(() => homeTodayResource.data?.todays_hearings || [])
 
 const quickActions = [
 	{ doctype: "Customer", label: "Client" },
@@ -230,43 +202,9 @@ const quickActions = [
 	{ doctype: "File Movement", label: "File Movement" },
 ]
 
-const kpiCards = computed(() => [
-	{ doctype: "Customer", label: "Clients", value: kpis.value.clients_count ?? 0 },
-	{
-		doctype: "Matter",
-		label: "Matters",
-		value: kpis.value.active_matters ?? 0,
-		sub: kpis.value.total_matters ?? 0,
-	},
-	{ doctype: "Case", label: "Active Cases", value: kpis.value.active_cases ?? 0 },
-	{
-		doctype: "Task",
-		label: "Open Tasks",
-		value: kpis.value.open_tasks ?? 0,
-		sub: kpis.value.completed_tasks ?? 0,
-	},
-	{ doctype: "File Movement", label: "Files Out", value: kpis.value.files_out ?? 0 },
-	{ doctype: "Customer Appointment", label: "Appointments", value: kpis.value.appointments ?? 0 },
-])
-
-const chartCards = computed(() => {
-	const c = dashboardResource.data?.charts || {}
-	const mk = (title, rows, color) => ({
-		title,
-		rows: rows || [],
-		max: Math.max(1, ...(rows || []).map((r) => Number(r.value || 0))),
-		color,
-	})
-	return [
-		mk("Matter Summary", c.matter_summary, "#2563eb"),
-		mk("Task Summary", c.task_summary, "#10b981"),
-		mk("Matter by Service", c.matter_by_service, "#8b5cf6"),
-		mk("Case by Courts", c.case_by_courts, "#f59e0b"),
-	]
-})
-
 const featureCatalog = computed(() => {
 	const items = [
+		{ label: "Case Central Dashboard", sub: "KPIs & Practice Analytics", icon: "bar-chart-2", route: { name: "Dashboard" } },
 		{ label: "File Movement Scanner", sub: "Barcode & Camera Lookup", icon: "maximize", route: { name: "Scanner" } },
 		{ label: "Generate Legal .docx", sub: "Legal Templates", icon: "file-text", route: { name: "GenerateDocx" } },
 		{ label: "Case Diary", sub: "Report", icon: "calendar", route: { name: "Reports", query: { report: "Case Diary" } } },
@@ -344,11 +282,11 @@ function openDoc(doctype, name) {
 }
 
 async function refreshAll(done) {
-	await refreshDashboardIfStale(true)
+	await refreshHomeTodayIfStale(true)
 	if (typeof done === "function") done()
 }
 
 onMounted(() => {
-	refreshDashboardIfStale(false)
+	refreshHomeTodayIfStale(false)
 })
 </script>

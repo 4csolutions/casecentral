@@ -4,25 +4,41 @@
 			<div class="p-4 space-y-5">
 				<div>
 					<div class="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">
-						Tools & Reports
+						Dashboard & Tools
 					</div>
-					<div class="grid grid-cols-2 gap-2.5">
+					<div class="space-y-2.5">
 						<button
 							type="button"
-							class="bg-white rounded-xl border border-gray-200 p-3.5 flex items-center gap-3 text-left shadow-sm active:scale-[0.98] transition"
-							@click="router.push({ name: 'Scanner' })"
+							class="w-full bg-white rounded-xl border border-gray-200 p-3.5 flex items-center justify-between text-left shadow-sm active:scale-[0.99] transition"
+							@click="router.push({ name: 'Dashboard' })"
 						>
-							<FeatherIcon name="maximize" class="h-5 w-5 text-gray-700 shrink-0" />
-							<span class="text-sm font-medium text-gray-900">File Scanner</span>
+							<div class="flex items-center gap-3">
+								<FeatherIcon name="bar-chart-2" class="h-5 w-5 text-blue-600 shrink-0" />
+								<div>
+									<div class="text-sm font-semibold text-gray-900">Case Central Dashboard</div>
+									<div class="text-xs text-gray-500">KPIs, summary charts & upcoming hearings</div>
+								</div>
+							</div>
+							<FeatherIcon name="chevron-right" class="h-4 w-4 text-gray-400 shrink-0" />
 						</button>
-						<button
-							type="button"
-							class="bg-white rounded-xl border border-gray-200 p-3.5 flex items-center gap-3 text-left shadow-sm active:scale-[0.98] transition"
-							@click="router.push({ name: 'GenerateDocx' })"
-						>
-							<FeatherIcon name="file-text" class="h-5 w-5 text-gray-700 shrink-0" />
-							<span class="text-sm font-medium text-gray-900">Generate .docx</span>
-						</button>
+						<div class="grid grid-cols-2 gap-2.5">
+							<button
+								type="button"
+								class="bg-white rounded-xl border border-gray-200 p-3.5 flex items-center gap-3 text-left shadow-sm active:scale-[0.98] transition"
+								@click="router.push({ name: 'Scanner' })"
+							>
+								<FeatherIcon name="maximize" class="h-5 w-5 text-gray-700 shrink-0" />
+								<span class="text-sm font-medium text-gray-900">File Scanner</span>
+							</button>
+							<button
+								type="button"
+								class="bg-white rounded-xl border border-gray-200 p-3.5 flex items-center gap-3 text-left shadow-sm active:scale-[0.98] transition"
+								@click="router.push({ name: 'GenerateDocx' })"
+							>
+								<FeatherIcon name="file-text" class="h-5 w-5 text-gray-700 shrink-0" />
+								<span class="text-sm font-medium text-gray-900">Generate .docx</span>
+							</button>
+						</div>
 					</div>
 				</div>
 
