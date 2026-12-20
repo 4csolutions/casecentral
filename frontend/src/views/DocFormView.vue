@@ -2,6 +2,17 @@
 	<BaseLayout :pageTitle="headerTitle" :showBack="true">
 		<template #header-actions>
 			<Button
+				v-if="docName && connectedRecords.length"
+				variant="outline"
+				size="sm"
+				@click="connectionsOpen = true"
+			>
+				<template #prefix>
+					<FeatherIcon name="link" class="h-3.5 w-3.5" />
+				</template>
+				<span>{{ totalConnectedCount }}</span>
+			</Button>
+			<Button
 				v-if="canSubmit"
 				variant="subtle"
 				theme="blue"
@@ -441,44 +452,118 @@
 						</div>
 					</div>
 
-					<!-- Connected Records -->
-					<div
+					<!-- Connected Records Trigger -->
+					<button
 						v-if="docName && connectedRecords.length"
-						class="bg-white rounded-xl border border-gray-200 p-4 space-y-3 shadow-sm"
+						type="button"
+						class="w-full bg-white rounded-xl border border-gray-200 px-4 py-3.5 flex items-center justify-between shadow-sm active:scale-[0.99] transition"
+						@click="connectionsOpen = true"
 					>
-						<div class="text-xs font-semibold uppercase tracking-wide text-gray-500">
-							Connected Records
-						</div>
-						<div v-for="conn in connectedRecords" :key="`${conn.doctype}-${conn.fieldname}`" class="space-y-1.5">
-							<div class="flex items-center justify-between">
-								<span class="text-xs font-medium text-gray-700">
-									{{ conn.doctype }} ({{ conn.items.length }})
-								</span>
-								<Button
-									v-if="conn.can_create"
-									variant="subtle"
-									size="sm"
-									@click="openNewWithDefaults(conn.doctype, { [conn.fieldname]: docName })"
-								>
-									+ New {{ conn.doctype }}
-								</Button>
+						<div class="flex items-center gap-2.5">
+							<FeatherIcon name="link" class="h-4 w-4 text-gray-600" />
+							<div class="text-left">
+								<div class="text-sm font-semibold text-gray-900">Connections</div>
+								<div class="text-xs text-gray-500">
+									{{ totalConnectedCount }} linked record{{ totalConnectedCount === 1 ? "" : "s" }} across {{ groupedConnections.length }} group{{ groupedConnections.length === 1 ? "" : "s" }}
+								</div>
 							</div>
-							<div class="flex flex-wrap gap-1.5">
-								<Button
-									v-for="id in conn.items"
-									:key="id"
-									variant="outline"
-									size="sm"
-									@click="router.push({ name: 'DocFormEdit', params: { doctype: conn.doctype, name: id } })"
+						</div>
+						<div class="flex items-center gap-2">
+							<Badge v-if="totalConnectedCount" theme="blue" variant="subtle" size="sm">
+								{{ totalConnectedCount }}
+							</Badge>
+							<FeatherIcon name="chevron-up" class="h-4 w-4 text-gray-400" />
+						</div>
+					</button>
+				</template>
+			</div>
+
+			<!-- Grouped Connections Bottom Drawer Sheet -->
+			<ion-modal
+				:is-open="connectionsOpen"
+				:initial-breakpoint="0.65"
+				:breakpoints="[0, 0.5, 0.85]"
+				@didDismiss="connectionsOpen = false"
+			>
+				<div class="flex flex-col h-full bg-[#f4f5f6]">
+					<div class="bg-white border-b border-gray-200 px-4 py-3.5 flex items-center justify-between shrink-0">
+						<div>
+							<h2 class="text-base font-bold text-gray-900">Connections</h2>
+							<p class="text-xs text-gray-500">
+								{{ doctype }}: {{ docName }}
+							</p>
+						</div>
+						<button
+							type="button"
+							class="p-1.5 rounded-lg text-gray-500 hover:bg-gray-100"
+							aria-label="Close"
+							@click="connectionsOpen = false"
+						>
+							<FeatherIcon name="x" class="h-5 w-5" />
+						</button>
+					</div>
+
+					<div class="flex-1 overflow-y-auto p-4 space-y-4 pb-10">
+						<div
+							v-for="grp in groupedConnections"
+							:key="grp.group"
+							class="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm"
+						>
+							<div class="px-3.5 py-2.5 bg-gray-50 border-b border-gray-100 flex items-center justify-between">
+								<span class="text-xs font-bold uppercase tracking-wide text-gray-600">
+									{{ grp.group }}
+								</span>
+								<Badge v-if="grp.totalCount" theme="blue" variant="subtle" size="sm">
+									{{ grp.totalCount }}
+								</Badge>
+							</div>
+							<div class="divide-y divide-gray-100">
+								<div
+									v-for="conn in grp.links"
+									:key="`${conn.doctype}-${conn.fieldname}`"
+									class="p-3.5 space-y-2"
 								>
-									{{ id }}
-								</Button>
-								<span v-if="!conn.items.length" class="text-xs text-gray-400">None yet</span>
+									<div class="flex items-center justify-between gap-2">
+										<div class="flex items-center gap-2 min-w-0">
+											<span class="text-sm font-medium text-gray-900 truncate">
+												{{ conn.doctype }}
+											</span>
+											<Badge
+												:theme="(conn.count ?? conn.items.length) ? 'blue' : 'gray'"
+												variant="subtle"
+												size="sm"
+											>
+												{{ conn.count ?? conn.items.length }}
+											</Badge>
+										</div>
+										<Button
+											v-if="conn.can_create"
+											variant="subtle"
+											size="sm"
+											@click="createConnectedDoc(conn.doctype, conn.fieldname)"
+										>
+											+ New
+										</Button>
+									</div>
+
+									<div v-if="conn.items.length" class="flex flex-wrap gap-1.5">
+										<Button
+											v-for="id in conn.items"
+											:key="id"
+											variant="outline"
+											size="sm"
+											@click="openConnectedDoc(conn.doctype, id)"
+										>
+											{{ id }}
+										</Button>
+									</div>
+									<div v-else class="text-xs text-gray-400">None yet</div>
+								</div>
 							</div>
 						</div>
 					</div>
-				</template>
-			</div>
+				</div>
+			</ion-modal>
 		</template>
 	</BaseLayout>
 </template>
@@ -486,6 +571,7 @@
 <script setup>
 import { ref, reactive, computed, watch, onMounted } from "vue"
 import { useRoute, useRouter } from "vue-router"
+import { IonModal } from "@ionic/vue"
 import { call, toast } from "frappe-ui"
 import BaseLayout from "@/components/BaseLayout.vue"
 import LinkField from "@/components/LinkField.vue"
@@ -511,9 +597,43 @@ const errorMessage = ref("")
 const billingInfo = ref(null)
 const selectedLinkedTemplate = ref("")
 const uninvoicedServices = ref([])
+const connectionsOpen = ref(false)
 
 const linkedTemplates = computed(() => meta.value?.linked_templates || [])
 const connectedRecords = computed(() => meta.value?.connected || [])
+
+const totalConnectedCount = computed(() =>
+	connectedRecords.value.reduce((sum, c) => sum + Number(c.count ?? c.items?.length ?? 0), 0)
+)
+
+const groupedConnections = computed(() => {
+	const groups = new Map()
+	for (const conn of connectedRecords.value) {
+		const g = conn.group || "Connections"
+		if (!groups.has(g)) {
+			groups.set(g, { group: g, links: [], totalCount: 0 })
+		}
+		const bucket = groups.get(g)
+		bucket.links.push(conn)
+		bucket.totalCount += Number(conn.count ?? conn.items?.length ?? 0)
+	}
+	// Show groups that have linked records first, preserving order within each tier
+	return Array.from(groups.values()).sort((a, b) => {
+		if (a.totalCount > 0 && b.totalCount === 0) return -1
+		if (a.totalCount === 0 && b.totalCount > 0) return 1
+		return 0
+	})
+})
+
+function openConnectedDoc(targetDoctype, targetName) {
+	connectionsOpen.value = false
+	router.push({ name: "DocFormEdit", params: { doctype: targetDoctype, name: targetName } })
+}
+
+function createConnectedDoc(targetDoctype, fieldname) {
+	connectionsOpen.value = false
+	openNewWithDefaults(targetDoctype, { [fieldname]: docName.value })
+}
 
 const renderableFields = computed(() => {
 	if (!meta.value?.fields) return []

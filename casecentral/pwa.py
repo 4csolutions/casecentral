@@ -239,7 +239,7 @@ def _safe_count(doctype: str, filters: dict | None = None) -> int:
 		rows = frappe.get_list(
 			doctype,
 			filters=filters or {},
-			fields=["count(name) as total"],
+			fields=[{"COUNT": "name", "as": "total"}],
 			limit=1,
 		)
 		return cint(rows[0].get("total")) if rows else 0
@@ -347,7 +347,7 @@ def get_dashboard_summary() -> dict:
 			rows = frappe.get_list(
 				dt,
 				filters=extra_filters or {},
-				fields=[f"{field} as label", "count(name) as value"],
+				fields=[f"{field} as label", {"COUNT": "name", "as": "value"}],
 				group_by=field,
 				order_by="value desc",
 				limit=8,
@@ -689,7 +689,9 @@ def get_doctype_meta_and_doc(doctype: str, name: str | None = None) -> dict:
 					connected.append({
 						"doctype": lt,
 						"fieldname": lf,
+						"group": lk.group or "Connections",
 						"items": [r.name for r in linked_rows],
+						"count": _safe_count(lt, {lf: name}),
 						"can_create": bool(frappe.has_permission(lt, "create")),
 					})
 				except Exception:

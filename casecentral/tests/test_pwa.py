@@ -35,6 +35,8 @@ class TestCaseCentralPWA(IntegrationTestCase):
 
 	def test_dashboard_summary_runs_sql_aggregation(self):
 		frappe.set_user("Administrator")
+		# Verify _safe_count uses Frappe v16 dict COUNT syntax without silently failing
+		self.assertGreater(pwa._safe_count("User"), 0)
 		summary = pwa.get_dashboard_summary()
 		self.assertIn("kpis", summary)
 		self.assertIn("charts", summary)
