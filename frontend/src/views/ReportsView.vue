@@ -92,7 +92,7 @@
 									</div>
 								</div>
 								<Badge v-if="rowObj.hearing_date" theme="blue" variant="subtle" size="sm">
-									{{ rowObj.hearing_date }}
+									{{ formatDate(rowObj.hearing_date) }}
 								</Badge>
 							</div>
 
@@ -111,11 +111,11 @@
 								</div>
 								<div v-if="rowObj.next_hearing_date">
 									<span class="font-medium text-gray-500">Next Hearing:</span>
-									{{ rowObj.next_hearing_date }}
+									{{ formatDate(rowObj.next_hearing_date) }}
 								</div>
 								<div v-if="rowObj.business_on_date">
 									<span class="font-medium text-gray-500">Previous Date:</span>
-									{{ rowObj.business_on_date }}
+									{{ formatDate(rowObj.business_on_date) }}
 								</div>
 								<div v-if="rowObj.assigned_to">
 									<span class="font-medium text-gray-500">Assigned To:</span>
@@ -159,7 +159,7 @@
 										>
 											{{ rowObj[col.fieldname] }}
 										</button>
-										<span v-else>{{ rowObj[col.fieldname] ?? "—" }}</span>
+										<span v-else>{{ formatDisplayValue(rowObj[col.fieldname], col.fieldtype) || "—" }}</span>
 									</td>
 								</tr>
 							</tbody>
@@ -184,6 +184,7 @@ import { call } from "@/utils/frappe"
 import BaseLayout from "@/components/BaseLayout.vue"
 import LinkField from "@/components/LinkField.vue"
 import EmptyState from "@/components/EmptyState.vue"
+import { formatDate, formatDisplayValue } from "@/utils/format"
 
 const route = useRoute()
 const router = useRouter()

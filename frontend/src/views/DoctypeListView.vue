@@ -161,7 +161,7 @@
 										{{ (ev.title || ev.name || "").replace(/\r/g, " — ") }}
 									</div>
 									<div class="text-xs text-gray-500">
-										{{ ev.next_hearing_date || ev.appointment_datetime || ev.start }}
+										{{ formatDate(ev.next_hearing_date || ev.appointment_datetime || ev.start) }}
 									</div>
 								</div>
 								<StatusBadge :status="ev.status" />
@@ -246,6 +246,7 @@ import BaseLayout from "@/components/BaseLayout.vue"
 import StatusBadge from "@/components/StatusBadge.vue"
 import LinkField from "@/components/LinkField.vue"
 import EmptyState from "@/components/EmptyState.vue"
+import { formatDate, formatDisplayValue } from "@/utils/format"
 
 const props = defineProps({
 	fixedDoctype: { type: String, default: "" },
@@ -369,7 +370,7 @@ function metaFields(row) {
 	return columns.value
 		.filter((c) => c.fieldname !== titleField.value && c.fieldname !== "status")
 		.slice(0, 3)
-		.map((c) => ({ label: c.label, value: row[c.fieldname] }))
+		.map((c) => ({ label: c.label, value: formatDisplayValue(row[c.fieldname], c.fieldtype) }))
 		.filter((m) => m.value !== undefined && m.value !== null && m.value !== "")
 }
 

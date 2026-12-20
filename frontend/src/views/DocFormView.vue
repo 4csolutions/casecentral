@@ -857,6 +857,7 @@ import BaseLayout from "@/components/BaseLayout.vue"
 import LinkField from "@/components/LinkField.vue"
 import StatusBadge from "@/components/StatusBadge.vue"
 import SendRavenModal from "@/components/SendRavenModal.vue"
+import { formatDisplayValue } from "@/utils/format"
 
 const route = useRoute()
 const router = useRouter()
@@ -1092,7 +1093,7 @@ function childRowHeadline(ct, row, rIdx) {
 	for (const c of cols) {
 		const v = row?.[c.fieldname]
 		if (v !== undefined && v !== null && String(v).trim() !== "") {
-			return String(v).trim()
+			return formatDisplayValue(v, c.fieldtype)
 		}
 	}
 	return `${ct.label} #${rIdx + 1}`
@@ -1109,7 +1110,7 @@ function childRowSummary(ct, row) {
 			skippedHeadline = true
 			continue
 		}
-		out.push({ label: c.label, value: String(v).trim() })
+		out.push({ label: c.label, value: formatDisplayValue(v, c.fieldtype) })
 		if (out.length >= 3) break
 	}
 	return out

@@ -83,7 +83,7 @@
 							</div>
 							<div class="text-right shrink-0 space-y-1">
 								<div class="text-xs font-medium text-gray-700">
-									{{ c.next_hearing_date }}
+									{{ formatDate(c.next_hearing_date) }}
 								</div>
 								<StatusBadge :status="c.status" />
 							</div>
@@ -141,6 +141,7 @@ import BaseLayout from "@/components/BaseLayout.vue"
 import StatusBadge from "@/components/StatusBadge.vue"
 import EmptyState from "@/components/EmptyState.vue"
 import { dashboardResource, refreshDashboardIfStale } from "@/data/bootstrap"
+import { formatDate } from "@/utils/format"
 
 const router = useRouter()
 
