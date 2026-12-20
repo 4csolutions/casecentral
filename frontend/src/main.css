@@ -6,6 +6,11 @@ ion-modal {
 	--height: auto;
 }
 
+ion-modal.cc-sheet-modal {
+	--height: 100%;
+	--border-radius: 16px 16px 0 0;
+}
+
 input:disabled {
 	-webkit-text-fill-color: var(--tw-text-color);
 	opacity: 0.9;

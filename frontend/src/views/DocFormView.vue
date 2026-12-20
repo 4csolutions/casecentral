@@ -493,13 +493,14 @@
 
 			<!-- Grouped Connections Bottom Drawer Sheet -->
 			<ion-modal
+				class="cc-sheet-modal"
 				:is-open="connectionsOpen"
-				:initial-breakpoint="0.65"
-				:breakpoints="[0, 0.5, 0.85]"
+				:initial-breakpoint="0.7"
+				:breakpoints="[0, 0.55, 0.7, 0.9]"
 				@didDismiss="connectionsOpen = false"
 			>
-				<div class="flex flex-col h-full bg-[#f4f5f6]">
-					<div class="bg-white border-b border-gray-200 px-4 py-3.5 flex items-center justify-between shrink-0">
+				<ion-header class="ion-no-border">
+					<div class="bg-white border-b border-gray-200 px-4 pt-5 pb-3 flex items-center justify-between">
 						<div>
 							<h2 class="text-base font-bold text-gray-900">Connections</h2>
 							<p class="text-xs text-gray-500">
@@ -515,8 +516,10 @@
 							<FeatherIcon name="x" class="h-5 w-5" />
 						</button>
 					</div>
+				</ion-header>
 
-					<div class="flex-1 overflow-y-auto p-4 space-y-4 pb-10">
+				<ion-content class="ion-padding" style="--background: #f4f5f6;">
+					<div class="space-y-4 pb-16">
 						<div
 							v-if="connectionsLoading"
 							class="bg-white rounded-xl border border-gray-200 p-6 text-center text-sm text-gray-500"
@@ -587,7 +590,7 @@
 							</div>
 						</div>
 					</div>
-				</div>
+				</ion-content>
 			</ion-modal>
 
 			<!-- Send a Raven Bottom Sheet -->
@@ -605,7 +608,7 @@
 <script setup>
 import { ref, reactive, computed, watch, inject, onMounted } from "vue"
 import { useRoute, useRouter } from "vue-router"
-import { IonModal } from "@ionic/vue"
+import { IonModal, IonHeader, IonContent } from "@ionic/vue"
 import { call, toast } from "@/utils/frappe"
 import BaseLayout from "@/components/BaseLayout.vue"
 import LinkField from "@/components/LinkField.vue"

@@ -1,29 +1,46 @@
 <template>
 	<ion-modal
+		class="cc-sheet-modal"
 		:is-open="isOpen"
-		:initial-breakpoint="0.75"
-		:breakpoints="[0, 0.6, 0.9]"
+		:initial-breakpoint="0.85"
+		:breakpoints="[0, 0.65, 0.85, 0.95]"
 		@didDismiss="close"
 	>
-		<div class="flex flex-col h-full bg-[#f4f5f6]">
-			<div class="bg-white border-b border-gray-200 px-4 py-3.5 flex items-center justify-between shrink-0">
-				<div>
-					<h2 class="text-base font-bold text-gray-900">Send a Raven</h2>
-					<p class="text-xs text-gray-500">
+		<ion-header class="ion-no-border">
+			<div class="bg-white border-b border-gray-200 px-4 pt-5 pb-3 flex items-center justify-between gap-2">
+				<div class="min-w-0">
+					<h2 class="text-base font-bold text-gray-900 truncate">Send a Raven</h2>
+					<p class="text-xs text-gray-500 truncate">
 						{{ doctype }}: {{ docName }}
 					</p>
 				</div>
-				<button
-					type="button"
-					class="p-1.5 rounded-lg text-gray-500 hover:bg-gray-100"
-					aria-label="Close"
-					@click="close"
-				>
-					<FeatherIcon name="x" class="h-5 w-5" />
-				</button>
+				<div class="flex items-center gap-2 shrink-0">
+					<Button
+						variant="solid"
+						size="sm"
+						:loading="sending"
+						:disabled="!selectedChannel || sending"
+						@click="send"
+					>
+						<template #prefix>
+							<FeatherIcon name="send" class="h-3.5 w-3.5" />
+						</template>
+						Send
+					</Button>
+					<button
+						type="button"
+						class="p-1.5 rounded-lg text-gray-500 hover:bg-gray-100"
+						aria-label="Close"
+						@click="close"
+					>
+						<FeatherIcon name="x" class="h-5 w-5" />
+					</button>
+				</div>
 			</div>
+		</ion-header>
 
-			<div class="flex-1 overflow-y-auto p-4 space-y-4">
+		<ion-content class="ion-padding" style="--background: #f4f5f6;">
+			<div class="space-y-4 pb-16">
 				<div v-if="loading" class="bg-white rounded-xl border border-gray-200 p-6 text-center text-sm text-gray-500">
 					Loading channels...
 				</div>
@@ -51,7 +68,7 @@
 							/>
 						</div>
 
-						<div class="max-h-44 overflow-y-auto divide-y divide-gray-100 rounded-lg border border-gray-200">
+						<div class="max-h-40 overflow-y-auto divide-y divide-gray-100 rounded-lg border border-gray-200">
 							<button
 								v-for="ch in filteredChannels"
 								:key="ch.name"
@@ -131,30 +148,32 @@
 							</label>
 						</div>
 					</div>
+
+					<!-- Bottom Send CTA -->
+					<div class="pt-1">
+						<Button
+							variant="solid"
+							size="lg"
+							class="w-full"
+							:loading="sending"
+							:disabled="!selectedChannel || sending"
+							@click="send"
+						>
+							<template #prefix>
+								<FeatherIcon name="send" class="h-4 w-4" />
+							</template>
+							Send Raven
+						</Button>
+					</div>
 				</template>
 			</div>
-
-			<div class="bg-white border-t border-gray-200 px-4 py-3 flex items-center justify-end gap-2 shrink-0">
-				<Button variant="subtle" @click="close">Cancel</Button>
-				<Button
-					variant="solid"
-					:loading="sending"
-					:disabled="!selectedChannel || sending"
-					@click="send"
-				>
-					<template #prefix>
-						<FeatherIcon name="send" class="h-3.5 w-3.5" />
-					</template>
-					Send
-				</Button>
-			</div>
-		</div>
+		</ion-content>
 	</ion-modal>
 </template>
 
 <script setup>
 import { ref, computed, watch } from "vue"
-import { IonModal } from "@ionic/vue"
+import { IonModal, IonHeader, IonContent } from "@ionic/vue"
 import { call, toast } from "@/utils/frappe"
 
 const props = defineProps({
