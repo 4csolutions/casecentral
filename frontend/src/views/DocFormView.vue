@@ -2,6 +2,15 @@
 	<BaseLayout :pageTitle="headerTitle" :showBack="true">
 		<template #header-actions>
 			<Button
+				v-if="docName && ravenInstalled"
+				variant="outline"
+				size="sm"
+				title="Send a Raven"
+				@click="ravenOpen = true"
+			>
+				<FeatherIcon name="send" class="h-3.5 w-3.5" />
+			</Button>
+			<Button
 				v-if="docName && connectedRecords.length"
 				variant="outline"
 				size="sm"
@@ -564,21 +573,33 @@
 					</div>
 				</div>
 			</ion-modal>
+
+			<!-- Send a Raven Bottom Sheet -->
+			<SendRavenModal
+				v-if="docName && ravenInstalled"
+				:isOpen="ravenOpen"
+				:doctype="doctype"
+				:docName="docName"
+				@close="ravenOpen = false"
+			/>
 		</template>
 	</BaseLayout>
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch, onMounted } from "vue"
+import { ref, reactive, computed, watch, inject, onMounted } from "vue"
 import { useRoute, useRouter } from "vue-router"
 import { IonModal } from "@ionic/vue"
 import { call, toast } from "frappe-ui"
 import BaseLayout from "@/components/BaseLayout.vue"
 import LinkField from "@/components/LinkField.vue"
 import StatusBadge from "@/components/StatusBadge.vue"
+import SendRavenModal from "@/components/SendRavenModal.vue"
 
 const route = useRoute()
 const router = useRouter()
+const boot = inject("$boot")
+const ravenInstalled = computed(() => Boolean(boot?.data?.raven_installed))
 
 const doctype = computed(() => String(route.params.doctype || ""))
 const docName = computed(() => (route.params.name ? String(route.params.name) : null))
@@ -598,6 +619,7 @@ const billingInfo = ref(null)
 const selectedLinkedTemplate = ref("")
 const uninvoicedServices = ref([])
 const connectionsOpen = ref(false)
+const ravenOpen = ref(false)
 
 const linkedTemplates = computed(() => meta.value?.linked_templates || [])
 const connectedRecords = computed(() => meta.value?.connected || [])

@@ -30,6 +30,10 @@ export default defineConfig({
 				start_url: "/casecentral",
 				scope: "/casecentral",
 				id: "/casecentral",
+				capture_links: "existing-client-navigate",
+				launch_handler: {
+					client_mode: ["navigate-existing", "auto"],
+				},
 				description:
 					"Legal Practice Management PWA: Clients, Matters, Cases, Hearings, Case Diary, File Movement, Appointments, and Billing.",
 				theme_color: "#ffffff",

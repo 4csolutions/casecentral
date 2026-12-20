@@ -89,3 +89,19 @@ class TestCaseCentralPWA(IntegrationTestCase):
 		frappe.set_user("Guest")
 		with self.assertRaises(frappe.PermissionError):
 			pwa.get_case_stages_for_service()
+
+	def test_raven_document_link_override(self):
+		self.assertEqual(
+			pwa.get_raven_document_link("Case", "CASE-2026-0001"),
+			"/casecentral/doctype/Case/CASE-2026-0001",
+		)
+		self.assertEqual(
+			pwa.get_raven_document_link("File Movement", "FM-001"),
+			"/casecentral/doctype/File%20Movement/FM-001",
+		)
+		self.assertIsNone(pwa.get_raven_document_link("User", "Administrator"))
+
+	def test_send_raven_enforces_read_permission(self):
+		frappe.set_user("Guest")
+		with self.assertRaises((frappe.PermissionError, frappe.ValidationError)):
+			pwa.send_raven_from_pwa("Case", "NON-EXISTENT", "general", "hello")

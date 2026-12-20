@@ -347,3 +347,7 @@ website_redirects = [
     {"source": "/pwa", "target": "/casecentral"},
 ]
 
+raven_document_link_override = [
+    "casecentral.pwa.get_raven_document_link",
+]
+

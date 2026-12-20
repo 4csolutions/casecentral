@@ -4,6 +4,7 @@
 import json
 import os
 from typing import Any
+from urllib.parse import quote
 
 import frappe
 from frappe import _
@@ -311,6 +312,7 @@ def get_pwa_bootstrap() -> dict:
 		},
 		"branding": get_firm_branding(),
 		"modules": permitted_modules,
+		"raven_installed": "raven" in frappe.get_installed_apps(),
 	}
 
 
@@ -1235,3 +1237,102 @@ def search_pwa_everything(query: str = "") -> list[dict]:
 			continue
 
 	return results[:20]
+
+
+PWA_LINK_DOCTYPES = frozenset(
+	dt["doctype"] for mod in MODULE_CATALOG for dt in mod.get("doctypes", [])
+)
+
+_RAVEN_IMAGE_EXTS = frozenset({"jpg", "jpeg", "png", "gif", "webp"})
+
+
+def get_raven_document_link(doctype: str, docname: str | int) -> str | None:
+	"""Hook for raven_document_link_override: routes Case Central docs into /casecentral PWA scope."""
+	if doctype not in PWA_LINK_DOCTYPES:
+		return None
+	return f"/casecentral/doctype/{quote(str(doctype), safe='')}/{quote(str(docname), safe='/')}"
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+def get_raven_channels() -> list[dict]:
+	"""Returns active Raven channels and DMs for the Send a Raven dialog in PWA."""
+	if "raven" not in frappe.get_installed_apps():
+		return []
+	from raven.api.raven_channel import get_channels
+
+	channels = get_channels(hide_archived=True) or []
+	return [
+		{
+			"name": ch.get("name"),
+			"label": (ch.get("full_name") or ch.get("peer_user_id"))
+			if ch.get("is_direct_message")
+			else ch.get("channel_name"),
+			"description": _("Direct Message") if ch.get("is_direct_message") else (ch.get("workspace") or ""),
+			"is_direct_message": bool(ch.get("is_direct_message")),
+		}
+		for ch in channels
+		if ch.get("name")
+	]
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+def get_doc_attachments(doctype: str, name: str) -> list[dict]:
+	"""Returns files attached to a document for optional inclusion in Send a Raven."""
+	doctype = _validate_doctype(doctype)
+	if not isinstance(name, str) or not name.strip():
+		return []
+	doc = frappe.get_doc(doctype, name)
+	doc.check_permission("read")
+	return frappe.get_list(
+		"File",
+		filters={"attached_to_doctype": doctype, "attached_to_name": name},
+		fields=["name", "file_name", "file_url"],
+		order_by="creation desc",
+		limit=20,
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def send_raven_from_pwa(
+	doctype: str,
+	name: str,
+	channel_id: str,
+	message: str = "",
+	file_url: str = "",
+) -> dict:
+	"""Sends a Raven message linked to a document, matching Desk's Send a Raven button."""
+	if "raven" not in frappe.get_installed_apps():
+		frappe.throw(_("Raven app is not installed"))
+
+	doctype = _validate_doctype(doctype)
+	if not isinstance(name, str) or not name.strip():
+		frappe.throw(_("Invalid document name"))
+	if not isinstance(channel_id, str) or not channel_id.strip():
+		frappe.throw(_("Please select a channel or person"))
+
+	doc = frappe.get_doc(doctype, name)
+	doc.check_permission("read")
+
+	text = message.strip() if isinstance(message, str) else ""
+	clean_file = file_url.strip() if isinstance(file_url, str) else ""
+
+	msg_type = "Text"
+	if clean_file:
+		ext = clean_file.rsplit(".", 1)[-1].lower() if "." in clean_file else ""
+		msg_type = "Image" if ext in _RAVEN_IMAGE_EXTS else "File"
+
+	raven_doc = frappe.new_doc("Raven Message")
+	raven_doc.channel_id = channel_id
+	raven_doc.text = text
+	raven_doc.json = {
+		"type": "doc",
+		"content": [{"type": "paragraph", "content": [{"type": "text", "text": text}] if text else []}],
+	}
+	raven_doc.message_type = msg_type
+	if clean_file:
+		raven_doc.file = clean_file
+	raven_doc.link_doctype = doctype
+	raven_doc.link_document = name
+	raven_doc.insert()
+
+	return {"status": "success", "name": raven_doc.name}
