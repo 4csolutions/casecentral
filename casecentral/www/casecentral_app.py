@@ -23,10 +23,15 @@ def get_context_for_dev() -> dict:
 def get_boot() -> dict:
 	from casecentral.utils import get_firm_branding
 
-	return {
+	boot = {
 		"site_name": frappe.local.site,
 		"default_route": "/casecentral",
 		"lang": frappe.local.lang,
 		"layout_direction": "rtl" if is_rtl() else "ltr",
 		"branding": get_firm_branding(),
 	}
+	if frappe.session.user and frappe.session.user != "Guest":
+		from casecentral.pwa import get_pwa_bootstrap
+
+		boot["pwa_bootstrap"] = get_pwa_bootstrap()
+	return boot

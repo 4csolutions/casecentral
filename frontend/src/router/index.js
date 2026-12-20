@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from "@ionic/vue-router"
 import TabbedView from "@/views/TabbedView.vue"
+import Home from "@/views/Home.vue"
 
 const routes = [
 	{
@@ -17,7 +18,7 @@ const routes = [
 			{
 				path: "/home",
 				name: "Home",
-				component: () => import("@/views/Home.vue"),
+				component: Home,
 			},
 			{
 				path: "/cases",

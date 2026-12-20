@@ -20,7 +20,7 @@ export default defineConfig({
 			injectRegister: null,
 			workbox: {
 				navigateFallback: null,
-				globPatterns: ["**/*.{js,css,png,svg,woff2}"],
+				globPatterns: ["**/*.{js,css,png,svg}"],
 				cleanupOutdatedCaches: true,
 			},
 			manifest: {
@@ -63,26 +63,14 @@ export default defineConfig({
 	build: {
 		outDir: "../casecentral/public/frontend",
 		emptyOutDir: true,
-		target: "es2015",
+		target: "es2020",
 		commonjsOptions: {
 			include: [/tailwind.config.js/, /node_modules/],
 		},
-		sourcemap: true,
-		rollupOptions: {
-			output: {
-				manualChunks: {
-					"frappe-ui": ["frappe-ui"],
-				},
-			},
-		},
+		sourcemap: false,
 	},
 	optimizeDeps: {
-		include: [
-			"frappe-ui > feather-icons",
-			"showdown",
-			"tailwind.config.js",
-			"engine.io-client",
-		],
+		include: ["frappe-ui > feather-icons", "tailwind.config.js"],
 	},
 })
 

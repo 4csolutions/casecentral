@@ -202,11 +202,11 @@
 <script setup>
 import { ref, computed, inject, onMounted } from "vue"
 import { useRouter } from "vue-router"
-import { call } from "frappe-ui"
+import { call } from "@/utils/frappe"
 import BaseLayout from "@/components/BaseLayout.vue"
 import StatusBadge from "@/components/StatusBadge.vue"
 import EmptyState from "@/components/EmptyState.vue"
-import { dashboardResource } from "@/data/bootstrap"
+import { dashboardResource, refreshDashboardIfStale } from "@/data/bootstrap"
 
 const router = useRouter()
 const boot = inject("$boot")
@@ -344,11 +344,11 @@ function openDoc(doctype, name) {
 }
 
 async function refreshAll(done) {
-	await dashboardResource.reload()
+	await refreshDashboardIfStale(true)
 	if (typeof done === "function") done()
 }
 
 onMounted(() => {
-	dashboardResource.reload()
+	refreshDashboardIfStale(false)
 })
 </script>

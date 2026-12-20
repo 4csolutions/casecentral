@@ -155,7 +155,7 @@
 <script setup>
 import { ref, computed, watch } from "vue"
 import { IonModal } from "@ionic/vue"
-import { call, toast } from "frappe-ui"
+import { call, toast } from "@/utils/frappe"
 
 const props = defineProps({
 	isOpen: { type: Boolean, default: false },

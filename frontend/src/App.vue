@@ -8,6 +8,6 @@
 
 <script setup>
 import { IonApp, IonRouterOutlet } from "@ionic/vue"
-import { Toasts } from "frappe-ui"
+import { Toasts } from "@/utils/frappe"
 import InstallPrompt from "@/components/InstallPrompt.vue"
 </script>

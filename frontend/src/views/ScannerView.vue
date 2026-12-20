@@ -80,7 +80,7 @@
 <script setup>
 import { ref, onBeforeUnmount } from "vue"
 import { useRouter } from "vue-router"
-import { call, toast } from "frappe-ui"
+import { call, toast } from "@/utils/frappe"
 import BaseLayout from "@/components/BaseLayout.vue"
 import StatusBadge from "@/components/StatusBadge.vue"
 

@@ -1,5 +1,5 @@
 import { computed, reactive } from "vue"
-import { createResource, call } from "frappe-ui"
+import { createResource, call } from "@/utils/frappe"
 import router from "@/router"
 import { bootstrapResource } from "@/data/bootstrap"
 

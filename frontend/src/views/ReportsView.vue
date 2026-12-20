@@ -180,7 +180,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
-import { call } from "frappe-ui"
+import { call } from "@/utils/frappe"
 import BaseLayout from "@/components/BaseLayout.vue"
 import LinkField from "@/components/LinkField.vue"
 import EmptyState from "@/components/EmptyState.vue"

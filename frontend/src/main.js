@@ -1,22 +1,16 @@
 import { createApp } from "vue"
 import { IonicVue } from "@ionic/vue"
-import {
-	Button,
-	Input,
-	Badge,
-	Avatar,
-	FeatherIcon,
-	FormControl,
-	setConfig,
-	frappeRequest,
-	resourcesPlugin,
-} from "frappe-ui"
+import { Button } from "frappe-ui/src/components/Button"
+import Badge from "frappe-ui/src/components/Badge.vue"
+import Avatar from "frappe-ui/src/components/Avatar.vue"
+import FeatherIcon from "frappe-ui/src/components/FeatherIcon.vue"
+import FormControl from "frappe-ui/src/components/FormControl.vue"
+import { setConfig, frappeRequest, resourcesPlugin } from "@/utils/frappe"
 
 import App from "./App.vue"
 import router from "./router"
 import { session } from "@/data/session"
-import { bootstrapResource } from "@/data/bootstrap"
-import dayjs from "@/utils/dayjs"
+import { bootstrapResource, hydrateBootstrapFromBoot } from "@/data/bootstrap"
 import getIonicConfig from "@/utils/ionicConfig"
 
 import "@ionic/vue/css/core.css"
@@ -31,7 +25,6 @@ app.use(router)
 app.use(IonicVue, getIonicConfig())
 
 app.component("Button", Button)
-app.component("Input", Input)
 app.component("Badge", Badge)
 app.component("Avatar", Avatar)
 app.component("FeatherIcon", FeatherIcon)
@@ -39,7 +32,9 @@ app.component("FormControl", FormControl)
 
 app.provide("$session", session)
 app.provide("$boot", bootstrapResource)
-app.provide("$dayjs", dayjs)
+
+// Hydrate bootstrap synchronously from window.frappe.boot (zero blocking API call on startup)
+hydrateBootstrapFromBoot()
 
 router.beforeEach(async (to, _, next) => {
 	let isLoggedIn = session.isLoggedIn
@@ -70,6 +65,7 @@ router.isReady().then(async () => {
 			})
 			if (!window.frappe) window.frappe = {}
 			window.frappe.boot = boot
+			hydrateBootstrapFromBoot()
 		} catch (_) {}
 	}
 	if ("serviceWorker" in navigator) {

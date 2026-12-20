@@ -70,7 +70,7 @@
 
 <script setup>
 import { ref, computed, inject, onMounted, onBeforeUnmount } from "vue"
-import { Dialog } from "frappe-ui"
+import Dialog from "frappe-ui/src/components/Dialog.vue"
 
 const boot = inject("$boot")
 const brandTitle = computed(() => boot?.data?.branding?.app_title || "Case Central")

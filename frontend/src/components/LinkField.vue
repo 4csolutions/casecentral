@@ -62,7 +62,7 @@
 
 <script setup>
 import { ref, onMounted, onBeforeUnmount } from "vue"
-import { call } from "frappe-ui"
+import { call } from "@/utils/frappe"
 
 const props = defineProps({
 	modelValue: { type: String, default: "" },

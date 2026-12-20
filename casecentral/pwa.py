@@ -97,10 +97,27 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for static Case Central assets only
+  // Cache-first for immutable content-hashed Vite bundles (0ms repeat loads)
+  if (url.pathname.startsWith('/assets/casecentral/frontend/assets/')) {
+    event.respondWith(
+      caches.match(req).then((cached) => {
+        if (cached) return cached;
+        return fetch(req).then((res) => {
+          if (res && res.status === 200) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+          }
+          return res;
+        });
+      })
+    );
+    return;
+  }
+
+  // Network-first for unhashed static assets (manifest, icons)
   if (url.pathname.startsWith('/assets/casecentral/')) {
     event.respondWith(
-      fetch(req, { cache: 'no-store' })
+      fetch(req)
         .then((res) => {
           if (res && res.status === 200) {
             const copy = res.clone();
@@ -285,6 +302,15 @@ def get_pwa_bootstrap() -> dict:
 	"""Returns permitted modules, doctypes, user info, and firm branding for the PWA."""
 	from casecentral.utils import get_firm_branding
 
+	# Single-query existence & issingle lookup for only the catalog DocTypes
+	catalog_dts = [dt_info["doctype"] for mod in MODULE_CATALOG for dt_info in mod.get("doctypes", [])]
+	dt_rows = frappe.get_all(
+		"DocType",
+		filters={"name": ["in", catalog_dts]},
+		fields=["name", "issingle"],
+	)
+	dt_single_map = {r["name"]: bool(r["issingle"]) for r in dt_rows}
+
 	permitted_modules = []
 	for mod in MODULE_CATALOG:
 		if not mod["doctypes"]:
@@ -293,12 +319,12 @@ def get_pwa_bootstrap() -> dict:
 		allowed_dts = []
 		for dt_info in mod["doctypes"]:
 			dt = dt_info["doctype"]
-			if frappe.db.exists("DocType", dt) and frappe.has_permission(dt, "read"):
+			if dt in dt_single_map and frappe.has_permission(dt, "read"):
 				allowed_dts.append({
 					**dt_info,
 					"can_create": bool(frappe.has_permission(dt, "create")),
 					"can_write": bool(frappe.has_permission(dt, "write")),
-					"is_single": bool(frappe.get_meta(dt).issingle),
+					"is_single": dt_single_map[dt],
 				})
 		if allowed_dts:
 			permitted_modules.append({**mod, "doctypes": allowed_dts})
@@ -322,25 +348,7 @@ def get_dashboard_summary() -> dict:
 	today_str = today()
 	next_week = add_days(today_str, 7)
 
-	kpis = {
-		"clients_count": _safe_count("Customer", {"disabled": 0}),
-		"total_matters": _safe_count("Matter", {"status": ["!=", "Cancelled"]}),
-		"active_matters": _safe_count("Matter", {"status": ["in", ["Open", "Working", "Pending"]]}),
-		"active_cases": _safe_count("Case", {"status": ["in", ["Pending", "InProgress"]]}),
-		"open_tasks": _safe_count("Task", {"status": ["in", ["Open", "Working", "Pending Review"]]}),
-		"completed_tasks": _safe_count("Task", {"status": "Completed"}),
-		"files_out": _safe_count(
-			"File Movement",
-			{
-				"status": ["in", ["Taken Away", "Taken Away / Incoming Created", "Incoming Created", "Missing Files"]],
-				"docstatus": 1,
-			},
-		),
-		"appointments": _safe_count("Customer Appointment", {"status": ["in", ["Scheduled", "Open", "In-Progress"]]}),
-		"legal_templates": _safe_count("Legal Templates"),
-	}
-
-	def _group_counts(dt: str, field: str, extra_filters: dict | None = None) -> list[dict]:
+	def _group_counts(dt: str, field: str, extra_filters: dict | None = None, limit: int = 8) -> list[dict]:
 		if not frappe.db.exists("DocType", dt) or not frappe.has_permission(dt, "read"):
 			return []
 		if not frappe.get_meta(dt).has_field(field):
@@ -352,15 +360,38 @@ def get_dashboard_summary() -> dict:
 				fields=[f"{field} as label", {"COUNT": "name", "as": "value"}],
 				group_by=field,
 				order_by="value desc",
-				limit=8,
+				limit=limit,
 			)
 			return [{"label": r.get("label") or "Unassigned", "value": cint(r.get("value"))} for r in rows]
 		except Exception:
 			return []
 
+	matter_summary_all = _group_counts("Matter", "status", limit=20)
+	task_summary_all = _group_counts("Task", "status", limit=20)
+	matter_status_map = {r["label"]: r["value"] for r in matter_summary_all}
+	task_status_map = {r["label"]: r["value"] for r in task_summary_all}
+
+	kpis = {
+		"clients_count": _safe_count("Customer", {"disabled": 0}),
+		"total_matters": sum(v for k, v in matter_status_map.items() if k != "Cancelled"),
+		"active_matters": sum(matter_status_map.get(s, 0) for s in ("Open", "Working", "Pending")),
+		"active_cases": _safe_count("Case", {"status": ["in", ["Pending", "InProgress"]]}),
+		"open_tasks": sum(task_status_map.get(s, 0) for s in ("Open", "Working", "Pending Review")),
+		"completed_tasks": task_status_map.get("Completed", 0),
+		"files_out": _safe_count(
+			"File Movement",
+			{
+				"status": ["in", ["Taken Away", "Taken Away / Incoming Created", "Incoming Created", "Missing Files"]],
+				"docstatus": 1,
+			},
+		),
+		"appointments": _safe_count("Customer Appointment", {"status": ["in", ["Scheduled", "Open", "In-Progress"]]}),
+		"legal_templates": _safe_count("Legal Templates"),
+	}
+
 	charts = {
-		"matter_summary": _group_counts("Matter", "status"),
-		"task_summary": _group_counts("Task", "status"),
+		"matter_summary": matter_summary_all[:8],
+		"task_summary": task_summary_all[:8],
 		"matter_by_service": _group_counts("Matter", "service", {"docstatus": 1, "status": ["!=", "Cancelled"]}),
 		"case_by_courts": _group_counts("Case", "service"),
 	}
@@ -660,7 +691,7 @@ def get_doctype_meta_and_doc(doctype: str, name: str | None = None) -> dict:
 	doc_dict = None
 	linked_templates = []
 	child_tables = []
-	connected = []
+	has_connections = False
 	if name:
 		doc = frappe.get_doc(doctype, name)
 		doc.check_permission("read")
@@ -671,33 +702,7 @@ def get_doctype_meta_and_doc(doctype: str, name: str | None = None) -> dict:
 				filters={"related_doctype": doctype},
 				fields=["name", "template_name", "template_file"],
 			)
-		# Gather connected records from DocType links
-		seen_links = set()
-		for lk in (meta.links or []):
-			lt = lk.link_doctype
-			lf = lk.link_fieldname
-			if not lt or not lf or (lt, lf) in seen_links:
-				continue
-			seen_links.add((lt, lf))
-			if frappe.db.exists("DocType", lt) and frappe.has_permission(lt, "read"):
-				try:
-					linked_rows = frappe.get_list(
-						lt,
-						filters={lf: name},
-						fields=["name"],
-						limit=8,
-						order_by="modified desc",
-					)
-					connected.append({
-						"doctype": lt,
-						"fieldname": lf,
-						"group": lk.group or "Connections",
-						"items": [r.name for r in linked_rows],
-						"count": _safe_count(lt, {lf: name}),
-						"can_create": bool(frappe.has_permission(lt, "create")),
-					})
-				except Exception:
-					pass
+		has_connections = bool(meta.links)
 	elif meta.issingle:
 		doc = frappe.get_doc(doctype)
 		doc.check_permission("read")
@@ -753,12 +758,54 @@ def get_doctype_meta_and_doc(doctype: str, name: str | None = None) -> dict:
 		"fields": fields,
 		"doc": doc_dict,
 		"child_tables": child_tables,
-		"connected": connected,
+		"has_connections": has_connections,
 		"linked_templates": linked_templates,
 		"can_write": bool(frappe.has_permission(doctype, "write")),
 		"can_submit": bool(meta.is_submittable and frappe.has_permission(doctype, "submit")),
 		"can_cancel": bool(meta.is_submittable and frappe.has_permission(doctype, "cancel")),
 	}
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+def get_doc_connections(doctype: str, name: str) -> list[dict]:
+	"""Lazily fetches grouped connected records for a document when the Connections sheet is opened."""
+	doctype = _validate_doctype(doctype)
+	if not isinstance(name, str) or not name.strip():
+		return []
+	doc = frappe.get_doc(doctype, name)
+	doc.check_permission("read")
+
+	meta = frappe.get_meta(doctype)
+	connected = []
+	seen_links = set()
+	for lk in (meta.links or []):
+		lt = lk.link_doctype
+		lf = lk.link_fieldname
+		if not lt or not lf or (lt, lf) in seen_links:
+			continue
+		seen_links.add((lt, lf))
+		if not frappe.db.exists("DocType", lt) or not frappe.has_permission(lt, "read"):
+			continue
+		try:
+			linked_rows = frappe.get_list(
+				lt,
+				filters={lf: name},
+				fields=["name"],
+				limit=8,
+				order_by="modified desc",
+			)
+			total = len(linked_rows) if len(linked_rows) < 8 else _safe_count(lt, {lf: name})
+			connected.append({
+				"doctype": lt,
+				"fieldname": lf,
+				"group": lk.group or "Connections",
+				"items": [r.name for r in linked_rows],
+				"count": total,
+				"can_create": bool(frappe.has_permission(lt, "create")),
+			})
+		except Exception:
+			pass
+	return connected
 
 
 @frappe.whitelist(methods=["POST"])

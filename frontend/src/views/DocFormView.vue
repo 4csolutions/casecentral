@@ -11,15 +11,15 @@
 				<FeatherIcon name="send" class="h-3.5 w-3.5" />
 			</Button>
 			<Button
-				v-if="docName && connectedRecords.length"
+				v-if="docName && hasConnections"
 				variant="outline"
 				size="sm"
-				@click="connectionsOpen = true"
+				@click="openConnectionsSheet"
 			>
 				<template #prefix>
 					<FeatherIcon name="link" class="h-3.5 w-3.5" />
 				</template>
-				<span>{{ totalConnectedCount }}</span>
+				<span v-if="connectionsLoaded">{{ totalConnectedCount }}</span>
 			</Button>
 			<Button
 				v-if="canSubmit"
@@ -463,22 +463,26 @@
 
 					<!-- Connected Records Trigger -->
 					<button
-						v-if="docName && connectedRecords.length"
+						v-if="docName && hasConnections"
 						type="button"
 						class="w-full bg-white rounded-xl border border-gray-200 px-4 py-3.5 flex items-center justify-between shadow-sm active:scale-[0.99] transition"
-						@click="connectionsOpen = true"
+						@click="openConnectionsSheet"
 					>
 						<div class="flex items-center gap-2.5">
 							<FeatherIcon name="link" class="h-4 w-4 text-gray-600" />
 							<div class="text-left">
 								<div class="text-sm font-semibold text-gray-900">Connections</div>
 								<div class="text-xs text-gray-500">
-									{{ totalConnectedCount }} linked record{{ totalConnectedCount === 1 ? "" : "s" }} across {{ groupedConnections.length }} group{{ groupedConnections.length === 1 ? "" : "s" }}
+									{{
+										connectionsLoaded
+											? `${totalConnectedCount} linked record${totalConnectedCount === 1 ? "" : "s"} across ${groupedConnections.length} group${groupedConnections.length === 1 ? "" : "s"}`
+											: "Tap to view linked records"
+									}}
 								</div>
 							</div>
 						</div>
 						<div class="flex items-center gap-2">
-							<Badge v-if="totalConnectedCount" theme="blue" variant="subtle" size="sm">
+							<Badge v-if="connectionsLoaded && totalConnectedCount" theme="blue" variant="subtle" size="sm">
 								{{ totalConnectedCount }}
 							</Badge>
 							<FeatherIcon name="chevron-up" class="h-4 w-4 text-gray-400" />
@@ -513,6 +517,18 @@
 					</div>
 
 					<div class="flex-1 overflow-y-auto p-4 space-y-4 pb-10">
+						<div
+							v-if="connectionsLoading"
+							class="bg-white rounded-xl border border-gray-200 p-6 text-center text-sm text-gray-500"
+						>
+							Loading connections...
+						</div>
+						<div
+							v-else-if="!groupedConnections.length"
+							class="bg-white rounded-xl border border-gray-200 p-6 text-center text-sm text-gray-500"
+						>
+							No linked DocTypes available.
+						</div>
 						<div
 							v-for="grp in groupedConnections"
 							:key="grp.group"
@@ -590,7 +606,7 @@
 import { ref, reactive, computed, watch, inject, onMounted } from "vue"
 import { useRoute, useRouter } from "vue-router"
 import { IonModal } from "@ionic/vue"
-import { call, toast } from "frappe-ui"
+import { call, toast } from "@/utils/frappe"
 import BaseLayout from "@/components/BaseLayout.vue"
 import LinkField from "@/components/LinkField.vue"
 import StatusBadge from "@/components/StatusBadge.vue"
@@ -619,10 +635,31 @@ const billingInfo = ref(null)
 const selectedLinkedTemplate = ref("")
 const uninvoicedServices = ref([])
 const connectionsOpen = ref(false)
+const connectionsLoading = ref(false)
+const connectionsLoaded = ref(false)
+const connectedRecords = ref([])
 const ravenOpen = ref(false)
 
 const linkedTemplates = computed(() => meta.value?.linked_templates || [])
-const connectedRecords = computed(() => meta.value?.connected || [])
+const hasConnections = computed(() => Boolean(meta.value?.has_connections))
+
+async function openConnectionsSheet() {
+	connectionsOpen.value = true
+	if (connectionsLoaded.value || !docName.value) return
+	connectionsLoading.value = true
+	try {
+		const res = await call("casecentral.pwa.get_doc_connections", {
+			doctype: doctype.value,
+			name: docName.value,
+		})
+		connectedRecords.value = Array.isArray(res) ? res : []
+		connectionsLoaded.value = true
+	} catch (_) {
+		connectedRecords.value = []
+	} finally {
+		connectionsLoading.value = false
+	}
+}
 
 const totalConnectedCount = computed(() =>
 	connectedRecords.value.reduce((sum, c) => sum + Number(c.count ?? c.items?.length ?? 0), 0)
@@ -898,6 +935,9 @@ async function loadForm() {
 	errorMessage.value = ""
 	billingInfo.value = null
 	uninvoicedServices.value = []
+	connectedRecords.value = []
+	connectionsLoaded.value = false
+	connectionsOpen.value = false
 	dirtyRichFields.clear()
 	for (const k of Object.keys(form)) delete form[k]
 	for (const k of Object.keys(childTables)) delete childTables[k]

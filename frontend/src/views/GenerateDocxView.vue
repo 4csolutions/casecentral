@@ -74,7 +74,7 @@
 <script setup>
 import { ref, onMounted } from "vue"
 import { useRoute, useRouter } from "vue-router"
-import { call, toast } from "frappe-ui"
+import { call, toast } from "@/utils/frappe"
 import BaseLayout from "@/components/BaseLayout.vue"
 import LinkField from "@/components/LinkField.vue"
 import EmptyState from "@/components/EmptyState.vue"
