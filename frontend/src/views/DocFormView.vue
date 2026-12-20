@@ -256,12 +256,46 @@
 						</div>
 					</div>
 
-					<!-- Form Fields (with inline Child Tables in their exact section positions) -->
+					<!-- ERPNext-style Clickable Form Tabs -->
+					<div
+						v-if="visibleTabs.length > 1"
+						class="sticky top-0 z-10 -mx-4 px-4 py-2 bg-[#f4f5f6]/95 backdrop-blur border-b border-gray-200"
+					>
+						<div class="flex gap-1.5 overflow-x-auto hide-scrollbar">
+							<button
+								v-for="tab in visibleTabs"
+								:key="tab.id"
+								type="button"
+								class="px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition shrink-0 flex items-center gap-1.5"
+								:class="
+									activeTabId === tab.id
+										? 'bg-gray-900 text-white shadow-sm'
+										: 'bg-white text-gray-600 border border-gray-200 hover:text-gray-900'
+								"
+								@click="activeTabId = tab.id"
+							>
+								<span>{{ tab.label }}</span>
+								<span
+									v-if="tab.rowCount > 0"
+									class="text-[10px] px-1.5 py-0.2 rounded-full"
+									:class="
+										activeTabId === tab.id
+											? 'bg-white/20 text-white'
+											: 'bg-gray-100 text-gray-600'
+									"
+								>
+									{{ tab.rowCount }}
+								</span>
+							</button>
+						</div>
+					</div>
+
+					<!-- Form Fields for Active Tab (with inline Child Tables in their exact section positions) -->
 					<div class="bg-white rounded-xl border border-gray-200 p-4 space-y-3.5 shadow-sm">
-						<template v-for="df in visibleRenderableFields" :key="df.fieldname">
-							<!-- Section / Tab Break -->
+						<template v-for="df in activeTabFields" :key="df.fieldname">
+							<!-- Section Break -->
 							<div
-								v-if="df.fieldtype === 'Section Break' || df.fieldtype === 'Tab Break'"
+								v-if="df.fieldtype === 'Section Break'"
 								class="pt-3 pb-1 border-b border-gray-200 text-xs font-bold uppercase tracking-wide text-gray-500"
 							>
 								{{ df.label }}
@@ -733,6 +767,7 @@ const connectedRecords = ref([])
 const ravenOpen = ref(false)
 const activeChildRow = ref(null)
 const childRowModalRef = ref(null)
+const activeTabId = ref("")
 
 const linkedTemplates = computed(() => meta.value?.linked_templates || [])
 const hasConnections = computed(() => Boolean(meta.value?.has_connections))
@@ -796,53 +831,98 @@ const childTableMap = computed(() => {
 	return map
 })
 
-const visibleRenderableFields = computed(() => {
+const visibleTabs = computed(() => {
 	if (!meta.value?.fields) return []
-	let tabDep = ""
-	let secDep = ""
-	const annotated = meta.value.fields
-		.filter((df) => df.fieldtype !== "Column Break")
-		.map((df) => {
-			if (df.fieldtype === "Tab Break") {
-				tabDep = df.depends_on || ""
-				secDep = ""
-				return { ...df, _tabDep: "", _secDep: "", _isBreak: true }
-			}
-			if (df.fieldtype === "Section Break") {
-				secDep = df.depends_on || ""
-				return { ...df, _tabDep: tabDep, _secDep: "", _isBreak: true }
-			}
-			const ct = df.fieldtype === "Table" ? childTableMap.value[df.fieldname] : null
-			return { ...df, _tabDep: tabDep, _secDep: secDep, _childTable: ct, _isBreak: false }
-		})
 
-	// Evaluate visibility for every non-break field/table
-	const isContentVisible = (df) => {
-		if (df.fieldtype === "Table") {
-			if (!df._childTable) return false
-			return evalDependsOn(df._tabDep) && evalDependsOn(df._secDep) && evalDependsOn(df._childTable.depends_on)
-		}
-		return evalDependsOn(df._tabDep) && evalDependsOn(df._secDep) && evalDependsOn(df.depends_on)
+	const rawTabs = []
+	let currentTab = {
+		id: "__details__",
+		label: "Details",
+		depends_on: "",
+		items: [],
 	}
+	let secDep = ""
 
-	// Only emit a Section/Tab Break if it is visible AND followed by at least one visible content item
-	const result = []
-	let pendingBreak = null
-	for (const item of annotated) {
-		if (item._isBreak) {
-			const breakVisible = evalDependsOn(item._tabDep) && evalDependsOn(item.depends_on)
-			pendingBreak = breakVisible && item.label ? item : null
+	for (const df of meta.value.fields) {
+		if (df.fieldtype === "Column Break") continue
+		if (df.fieldtype === "Tab Break") {
+			if (currentTab.items.length) rawTabs.push(currentTab)
+			currentTab = {
+				id: df.fieldname || `tab_${rawTabs.length}`,
+				label: df.label || "Details",
+				depends_on: df.depends_on || "",
+				items: [],
+			}
+			secDep = ""
 			continue
 		}
-		if (!isContentVisible(item)) continue
-		if (pendingBreak) {
-			result.push(pendingBreak)
-			pendingBreak = null
+		if (df.fieldtype === "Section Break") {
+			secDep = df.depends_on || ""
+			currentTab.items.push({ ...df, _secDep: "", _isSection: true })
+			continue
 		}
-		result.push(item)
+		const ct = df.fieldtype === "Table" ? childTableMap.value[df.fieldname] : null
+		currentTab.items.push({ ...df, _secDep: secDep, _childTable: ct, _isSection: false })
 	}
-	return result
+	if (currentTab.items.length) rawTabs.push(currentTab)
+
+	const out = []
+	for (const tab of rawTabs) {
+		if (!evalDependsOn(tab.depends_on)) continue
+		const visibleItems = []
+		let pendingSection = null
+		let rowCount = 0
+
+		for (const item of tab.items) {
+			if (item._isSection) {
+				pendingSection = evalDependsOn(item.depends_on) && item.label ? item : null
+				continue
+			}
+			const visible =
+				item.fieldtype === "Table"
+					? Boolean(item._childTable) && evalDependsOn(item._secDep) && evalDependsOn(item._childTable.depends_on)
+					: evalDependsOn(item._secDep) && evalDependsOn(item.depends_on)
+			if (!visible) continue
+
+			if (item.fieldtype === "Table") {
+				rowCount += (childTables[item.fieldname] || []).length
+			}
+			if (pendingSection) {
+				visibleItems.push(pendingSection)
+				pendingSection = null
+			}
+			visibleItems.push(item)
+		}
+
+		if (visibleItems.length) {
+			out.push({
+				id: tab.id,
+				label: tab.label,
+				fields: visibleItems,
+				rowCount,
+			})
+		}
+	}
+	return out
 })
+
+const activeTabFields = computed(() => {
+	if (!visibleTabs.value.length) return []
+	const found = visibleTabs.value.find((t) => t.id === activeTabId.value)
+	return (found || visibleTabs.value[0]).fields
+})
+
+watch(
+	visibleTabs,
+	(tabs) => {
+		if (!tabs.length) {
+			activeTabId.value = ""
+		} else if (!tabs.some((t) => t.id === activeTabId.value)) {
+			activeTabId.value = tabs[0].id
+		}
+	},
+	{ immediate: true }
+)
 
 const activeChildRowObj = computed(() => {
 	if (!activeChildRow.value) return null
@@ -1132,6 +1212,7 @@ async function loadForm() {
 	connectedRecords.value = []
 	connectionsLoaded.value = false
 	connectionsOpen.value = false
+	activeTabId.value = ""
 	dirtyRichFields.clear()
 	for (const k of Object.keys(form)) delete form[k]
 	for (const k of Object.keys(childTables)) delete childTables[k]
