@@ -1,4 +1,24 @@
-import { createResource } from "@/utils/frappe"
+import { createResource, call } from "@/utils/frappe"
+
+let cachedRavenChannels = null
+let cachedRavenChannelsAt = 0
+
+export async function getCachedRavenChannels(force = false) {
+	if (!force && cachedRavenChannels && Date.now() - cachedRavenChannelsAt < 300000) {
+		return cachedRavenChannels
+	}
+	const res = await call("casecentral.pwa.get_raven_channels")
+	cachedRavenChannels = Array.isArray(res) ? res : []
+	cachedRavenChannelsAt = Date.now()
+	return cachedRavenChannels
+}
+
+export function getPeekRavenChannels() {
+	if (cachedRavenChannels && Date.now() - cachedRavenChannelsAt < 300000) {
+		return cachedRavenChannels
+	}
+	return null
+}
 
 export const bootstrapResource = createResource({
 	url: "casecentral.pwa.get_pwa_bootstrap",

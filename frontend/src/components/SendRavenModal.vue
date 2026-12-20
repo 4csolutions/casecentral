@@ -173,9 +173,10 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from "vue"
+import { ref, computed, watch, onMounted } from "vue"
 import { IonModal, IonHeader, IonContent } from "@ionic/vue"
 import { call, toast } from "@/utils/frappe"
+import { getCachedRavenChannels, getPeekRavenChannels } from "@/data/bootstrap"
 
 const props = defineProps({
 	isOpen: { type: Boolean, default: false },
@@ -188,7 +189,7 @@ const emit = defineEmits(["close", "sent"])
 const modalRef = ref(null)
 const loading = ref(false)
 const sending = ref(false)
-const channels = ref([])
+const channels = ref(getPeekRavenChannels() || [])
 const attachments = ref([])
 const channelQuery = ref("")
 const selectedChannel = ref("")
@@ -206,21 +207,36 @@ const filteredChannels = computed(() => {
 })
 
 async function loadData() {
-	loading.value = true
 	channelQuery.value = ""
 	selectedChannel.value = ""
 	messageText.value = ""
 	selectedFileUrl.value = ""
+	attachments.value = []
+
+	const cached = getPeekRavenChannels()
+	if (cached) {
+		channels.value = cached
+		loading.value = false
+	} else {
+		loading.value = true
+	}
+
+	// Load attachments independently without blocking channel picker
+	call("casecentral.pwa.get_doc_attachments", {
+		doctype: props.doctype,
+		name: props.docName,
+	})
+		.then((res) => {
+			attachments.value = Array.isArray(res) ? res : []
+		})
+		.catch(() => {
+			attachments.value = []
+		})
+
+	if (cached) return
+
 	try {
-		const [chRes, attRes] = await Promise.all([
-			call("casecentral.pwa.get_raven_channels"),
-			call("casecentral.pwa.get_doc_attachments", {
-				doctype: props.doctype,
-				name: props.docName,
-			}).catch(() => []),
-		])
-		channels.value = Array.isArray(chRes) ? chRes : []
-		attachments.value = Array.isArray(attRes) ? attRes : []
+		channels.value = await getCachedRavenChannels()
 	} catch (err) {
 		channels.value = []
 		toast.error(err?.message || "Unable to load Raven channels")
@@ -228,6 +244,13 @@ async function loadData() {
 		loading.value = false
 	}
 }
+
+// Prefetch channels in background when form opens so the modal renders instantly
+onMounted(() => {
+	if (!getPeekRavenChannels()) {
+		getCachedRavenChannels().catch(() => {})
+	}
+})
 
 async function send() {
 	if (!selectedChannel.value) {
