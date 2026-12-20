@@ -3,6 +3,7 @@
 
 import json
 import os
+import re
 from typing import Any
 from urllib.parse import quote
 
@@ -1304,11 +1305,23 @@ PWA_LINK_DOCTYPES = frozenset(
 )
 
 _RAVEN_IMAGE_EXTS = frozenset({"jpg", "jpeg", "png", "gif", "webp"})
+_MOBILE_UA_RE = re.compile(r"android|iphone|ipad|ipod|mobile|iemobile|opera mini", re.I)
+
+
+def _is_mobile_request() -> bool:
+	"""Returns True when the current HTTP request comes from a mobile browser/device."""
+	req = getattr(frappe.local, "request", None)
+	if not req:
+		return True
+	ua = (req.headers.get("User-Agent") or "") if getattr(req, "headers", None) else ""
+	return bool(_MOBILE_UA_RE.search(ua))
 
 
 def get_raven_document_link(doctype: str, docname: str | int) -> str | None:
-	"""Hook for raven_document_link_override: routes Case Central docs into /casecentral PWA scope."""
+	"""Hook for raven_document_link_override: routes mobile clicks to /casecentral PWA and desktop to Desk."""
 	if doctype not in PWA_LINK_DOCTYPES:
+		return None
+	if not _is_mobile_request():
 		return None
 	return f"/casecentral/doctype/{quote(str(doctype), safe='')}/{quote(str(docname), safe='/')}"
 

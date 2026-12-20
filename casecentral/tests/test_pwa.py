@@ -91,15 +91,31 @@ class TestCaseCentralPWA(IntegrationTestCase):
 			pwa.get_case_stages_for_service()
 
 	def test_raven_document_link_override(self):
-		self.assertEqual(
-			pwa.get_raven_document_link("Case", "CASE-2026-0001"),
-			"/casecentral/doctype/Case/CASE-2026-0001",
-		)
-		self.assertEqual(
-			pwa.get_raven_document_link("File Movement", "FM-001"),
-			"/casecentral/doctype/File%20Movement/FM-001",
-		)
-		self.assertIsNone(pwa.get_raven_document_link("User", "Administrator"))
+		from types import SimpleNamespace
+
+		prev_req = getattr(frappe.local, "request", None)
+		try:
+			# Mobile UA -> PWA route
+			frappe.local.request = SimpleNamespace(
+				headers={"User-Agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) Mobile"}
+			)
+			self.assertEqual(
+				pwa.get_raven_document_link("Case", "CASE-2026-0001"),
+				"/casecentral/doctype/Case/CASE-2026-0001",
+			)
+			self.assertEqual(
+				pwa.get_raven_document_link("File Movement", "FM-001"),
+				"/casecentral/doctype/File%20Movement/FM-001",
+			)
+			self.assertIsNone(pwa.get_raven_document_link("User", "Administrator"))
+
+			# Desktop UA -> None (falls back to Frappe Desk)
+			frappe.local.request = SimpleNamespace(
+				headers={"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/130.0"}
+			)
+			self.assertIsNone(pwa.get_raven_document_link("Case", "CASE-2026-0001"))
+		finally:
+			frappe.local.request = prev_req
 
 	def test_send_raven_enforces_read_permission(self):
 		frappe.set_user("Guest")
