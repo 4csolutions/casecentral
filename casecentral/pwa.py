@@ -1011,17 +1011,19 @@ def file_movement_pwa_action(name: str, action: str, items: str | None = None):
 
 @frappe.whitelist(methods=["GET", "POST"])
 def get_pwa_calendar_events(doctype: str, start: str, end: str) -> list:
-	"""Returns calendar events for Case or Customer Appointment in the PWA."""
+	"""Returns calendar events for Case or Customer Appointment sorted ascending by date."""
 	if doctype == "Case":
 		if not frappe.has_permission("Case", "read"):
 			frappe.throw(_("Not permitted"), frappe.PermissionError)
 		from casecentral.case_central.doctype.case.case import get_events
-		return get_events(start, end)
+		events = get_events(start, end) or []
+		return sorted(events, key=lambda ev: str(ev.get("next_hearing_date") or ev.get("start") or ""))
 	elif doctype == "Customer Appointment":
 		if not frappe.has_permission("Customer Appointment", "read"):
 			frappe.throw(_("Not permitted"), frappe.PermissionError)
 		from casecentral.case_central.doctype.customer_appointment.customer_appointment import get_events
-		return get_events(start, end)
+		events = get_events(start, end) or []
+		return sorted(events, key=lambda ev: str(ev.get("appointment_datetime") or ev.get("start") or ""))
 	return []
 
 
