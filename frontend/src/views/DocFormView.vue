@@ -410,6 +410,76 @@
 									@change="onLinkSelected(df, $event)"
 								/>
 
+								<!-- Barcode Scanner Field (e.g. File Movement Scan Outgoing / Incoming) -->
+								<div
+									v-else-if="df.fieldtype === 'Barcode' || df.options === 'Barcode'"
+									class="space-y-2"
+								>
+									<div class="flex items-center gap-2">
+										<input
+											type="text"
+											:value="form[df.fieldname] ?? ''"
+											:disabled="isFieldReadOnly(df)"
+											placeholder="Scan or enter Case / Matter ID..."
+											class="flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 disabled:bg-gray-100"
+											@input="onFieldChange(df, $event.target.value)"
+											@keydown.enter.prevent="handleBarcodeScan(df.fieldname, form[df.fieldname])"
+										/>
+										<Button
+											v-if="!isFieldReadOnly(df)"
+											variant="outline"
+											size="md"
+											:loading="scanLoading"
+											@click="handleBarcodeScan(df.fieldname, form[df.fieldname])"
+										>
+											Add
+										</Button>
+										<Button
+											v-if="!isFieldReadOnly(df)"
+											variant="solid"
+											size="md"
+											aria-label="Scan with Camera"
+											@click="openCameraScanner(df.fieldname)"
+										>
+											<FeatherIcon name="camera" class="h-4 w-4" />
+										</Button>
+									</div>
+
+									<!-- Multi-Case Matter Picker -->
+									<div
+										v-if="pendingMatterCases && pendingMatterCases.fieldname === df.fieldname"
+										class="rounded-xl border border-blue-200 bg-blue-50 p-3 space-y-2"
+									>
+										<div class="flex items-center justify-between gap-2">
+											<span class="text-xs font-semibold text-blue-900">
+												Select Case from Matter {{ pendingMatterCases.matter }}
+											</span>
+											<button
+												type="button"
+												class="text-xs text-blue-700 hover:underline"
+												@click="pendingMatterCases = null"
+											>
+												Cancel
+											</button>
+										</div>
+										<div class="flex flex-wrap gap-1.5">
+											<Button
+												v-for="(c, idx) in pendingMatterCases.cases"
+												:key="idx"
+												variant="outline"
+												size="sm"
+												class="bg-white"
+												@click="pickMatterCase(c)"
+											>
+												{{ c.case || c.name }}
+											</Button>
+											<Button variant="solid" size="sm" @click="pickAllMatterCases">
+												+ Add All ({{ pendingMatterCases.cases.length }})
+											</Button>
+										</div>
+									</div>
+								</div>
+
 								<!-- Attach / Attach Image -->
 								<div
 									v-else-if="df.fieldtype === 'Attach' || df.fieldtype === 'Attach Image'"
@@ -716,6 +786,56 @@
 				</template>
 			</ion-modal>
 
+			<!-- Camera Barcode Scanner Sheet -->
+			<ion-modal
+				ref="cameraModalRef"
+				class="cc-sheet-modal"
+				:is-open="cameraModalOpen"
+				:initial-breakpoint="0.65"
+				:breakpoints="[0, 0.65, 0.85]"
+				@didDismiss="stopCameraScanner"
+			>
+				<ion-header class="ion-no-border">
+					<div class="bg-white border-b border-gray-200 px-4 pt-5 pb-3 flex items-center justify-between">
+						<div>
+							<h2 class="text-base font-bold text-gray-900">Scan Barcode / QR</h2>
+							<p class="text-xs text-gray-500">Point camera at file barcode or Matter/Case QR</p>
+						</div>
+						<button
+							type="button"
+							class="p-1.5 rounded-lg text-gray-500 hover:bg-gray-100"
+							aria-label="Close"
+							@click="closeCameraScanner"
+						>
+							<FeatherIcon name="x" class="h-5 w-5" />
+						</button>
+					</div>
+				</ion-header>
+
+				<ion-content class="ion-padding" style="--background: #0f172a;">
+					<div class="space-y-3">
+						<div class="relative rounded-xl overflow-hidden bg-black aspect-video">
+							<video
+								ref="cameraVideoEl"
+								playsinline
+								autoplay
+								muted
+								class="w-full h-full object-cover"
+							/>
+							<div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+								<div class="w-3/4 h-24 border-2 border-blue-400 rounded-lg" />
+							</div>
+						</div>
+						<p v-if="cameraError" class="text-xs text-amber-300 text-center">
+							{{ cameraError }}
+						</p>
+						<Button variant="subtle" theme="red" class="w-full" @click="closeCameraScanner">
+							Stop Camera
+						</Button>
+					</div>
+				</ion-content>
+			</ion-modal>
+
 			<!-- Send a Raven Bottom Sheet -->
 			<SendRavenModal
 				v-if="docName && ravenInstalled"
@@ -729,7 +849,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch, inject, onMounted } from "vue"
+import { ref, reactive, computed, watch, inject, onMounted, onBeforeUnmount, nextTick } from "vue"
 import { useRoute, useRouter } from "vue-router"
 import { IonModal, IonHeader, IonContent } from "@ionic/vue"
 import { call, toast } from "@/utils/frappe"
@@ -768,6 +888,15 @@ const ravenOpen = ref(false)
 const activeChildRow = ref(null)
 const childRowModalRef = ref(null)
 const activeTabId = ref("")
+const scanLoading = ref(false)
+const pendingMatterCases = ref(null)
+const cameraModalOpen = ref(false)
+const cameraModalRef = ref(null)
+const cameraVideoEl = ref(null)
+const cameraTargetField = ref("")
+const cameraError = ref("")
+let cameraStream = null
+let cameraTimer = null
 
 const linkedTemplates = computed(() => meta.value?.linked_templates || [])
 const hasConnections = computed(() => Boolean(meta.value?.has_connections))
@@ -1198,6 +1327,190 @@ function addChildRow(fieldname) {
 	}
 	childTables[fieldname].push(newRow)
 }
+
+function addFileMovementRow(rowObj, rawCode) {
+	const isIncoming = Boolean((form.docstatus || 0) === 1 && form.has_incoming)
+	const targetTable = isIncoming ? "incoming_files" : "outgoing_files"
+	if (!childTables[targetTable]) childTables[targetTable] = []
+
+	const tCase = String(rowObj.case || "").trim().toLowerCase()
+	const tBc = String(rowObj.barcode || rawCode || "").trim().toLowerCase()
+	const tMatter = String(rowObj.matter || "").trim().toLowerCase()
+
+	const exists = childTables[targetTable].some((r) => {
+		const rCase = String(r.case || "").trim().toLowerCase()
+		const rBc = String(r.barcode || "").trim().toLowerCase()
+		const rMatter = String(r.matter || "").trim().toLowerCase()
+		if (tCase && rCase && tCase === rCase) return true
+		if (tBc && rBc && tBc === rBc) return true
+		if (tCase && rBc && tCase === rBc) return true
+		if (tBc && rCase && tBc === rCase) return true
+		if (!tCase && !tBc && !rCase && !rBc && tMatter && rMatter && tMatter === rMatter) return true
+		return false
+	})
+
+	if (exists) {
+		toast.info(`Already in ${isIncoming ? "Incoming" : "Outgoing"} Files`)
+		return
+	}
+
+	childTables[targetTable].push({
+		matter: rowObj.matter || "",
+		case: rowObj.case || "",
+		barcode: rowObj.barcode || rawCode || "",
+	})
+	toast.success(
+		`Added ${rowObj.case || rowObj.matter || rawCode} to ${isIncoming ? "Incoming" : "Outgoing"} Files`
+	)
+}
+
+async function handleBarcodeScan(fieldname, rawCode) {
+	const code = String(rawCode || "").trim()
+	if (!code) return
+
+	if (doctype.value !== "File Movement") {
+		form[fieldname] = code
+		toast.success(`Scanned: ${code}`)
+		return
+	}
+
+	scanLoading.value = true
+	pendingMatterCases.value = null
+	try {
+		const res = await call("casecentral.pwa.file_movement_pwa_action", {
+			name: docName.value || "",
+			action: "scan",
+			items: code,
+		})
+		if (!res || res.type === "not_found") {
+			toast.error(`No Matter or Case found for: ${code}`)
+			return
+		}
+		const isIncoming = Boolean((form.docstatus || 0) === 1 && form.has_incoming)
+		if (!isIncoming && res.taken_away) {
+			const info = res.taken_away_info ? ` (${res.taken_away_info})` : ""
+			if (!window.confirm(`Warning: This file is already Taken Away${info}. Add anyway?`)) {
+				return
+			}
+		}
+
+		if (res.type === "matter" && Array.isArray(res.cases) && res.cases.length > 1) {
+			pendingMatterCases.value = {
+				fieldname,
+				matter: res.matter || code,
+				barcode: res.barcode || code,
+				cases: res.cases,
+			}
+			form[fieldname] = ""
+			return
+		}
+
+		if (res.type === "matter" && Array.isArray(res.cases) && res.cases.length === 1) {
+			const c = res.cases[0]
+			addFileMovementRow(
+				{ matter: res.matter || c.matter, case: c.case || c.name, barcode: c.barcode || res.barcode || code },
+				code
+			)
+			form[fieldname] = ""
+			return
+		}
+
+		addFileMovementRow(
+			{ matter: res.matter || "", case: res.case_name || "", barcode: res.barcode || code },
+			code
+		)
+		form[fieldname] = ""
+	} catch (err) {
+		toast.error(err?.message || "Scan lookup failed")
+	} finally {
+		scanLoading.value = false
+	}
+}
+
+function pickMatterCase(c) {
+	if (!pendingMatterCases.value) return
+	const p = pendingMatterCases.value
+	addFileMovementRow(
+		{ matter: p.matter || c.matter, case: c.case || c.name, barcode: c.barcode || p.barcode },
+		p.barcode
+	)
+	pendingMatterCases.value = null
+}
+
+function pickAllMatterCases() {
+	if (!pendingMatterCases.value) return
+	const p = pendingMatterCases.value
+	for (const c of p.cases) {
+		addFileMovementRow(
+			{ matter: p.matter || c.matter, case: c.case || c.name, barcode: c.barcode || p.barcode },
+			p.barcode
+		)
+	}
+	pendingMatterCases.value = null
+}
+
+function stopCameraScanner() {
+	cameraModalOpen.value = false
+	if (cameraTimer) {
+		clearInterval(cameraTimer)
+		cameraTimer = null
+	}
+	if (cameraStream) {
+		cameraStream.getTracks().forEach((t) => t.stop())
+		cameraStream = null
+	}
+}
+
+function closeCameraScanner() {
+	cameraModalRef.value?.$el?.dismiss?.()
+	stopCameraScanner()
+}
+
+async function openCameraScanner(fieldname) {
+	stopCameraScanner()
+	cameraTargetField.value = fieldname
+	cameraError.value = ""
+
+	if (!navigator.mediaDevices?.getUserMedia) {
+		toast.error("Camera scanning requires HTTPS and camera permission")
+		return
+	}
+	if (!("BarcodeDetector" in window)) {
+		toast.info("Live barcode camera is not supported in this browser. Enter Case/Matter ID manually.")
+		return
+	}
+
+	cameraModalOpen.value = true
+	await nextTick()
+	try {
+		cameraStream = await navigator.mediaDevices.getUserMedia({
+			video: { facingMode: { ideal: "environment" } },
+		})
+		if (cameraVideoEl.value) {
+			cameraVideoEl.value.srcObject = cameraStream
+			await cameraVideoEl.value.play()
+		}
+		const detector = new window.BarcodeDetector({
+			formats: ["qr_code", "code_128", "code_39", "ean_13", "ean_8", "upc_a", "upc_e", "data_matrix"],
+		})
+		cameraTimer = setInterval(async () => {
+			if (!cameraVideoEl.value || cameraVideoEl.value.readyState < 2) return
+			try {
+				const codes = await detector.detect(cameraVideoEl.value)
+				if (codes?.length && codes[0].rawValue) {
+					const val = codes[0].rawValue.trim()
+					const targetFn = cameraTargetField.value
+					closeCameraScanner()
+					handleBarcodeScan(targetFn, val)
+				}
+			} catch (_) {}
+		}, 350)
+	} catch (err) {
+		cameraError.value = err?.message || "Unable to access camera"
+	}
+}
+
+onBeforeUnmount(stopCameraScanner)
 
 function removeChildRow(fieldname, idx) {
 	childTables[fieldname]?.splice(idx, 1)
