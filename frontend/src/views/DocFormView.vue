@@ -256,20 +256,73 @@
 						</div>
 					</div>
 
-					<!-- Form Fields -->
+					<!-- Form Fields (with inline Child Tables in their exact section positions) -->
 					<div class="bg-white rounded-xl border border-gray-200 p-4 space-y-3.5 shadow-sm">
-						<template v-for="df in renderableFields" :key="df.fieldname">
+						<template v-for="df in visibleRenderableFields" :key="df.fieldname">
 							<!-- Section / Tab Break -->
 							<div
 								v-if="df.fieldtype === 'Section Break' || df.fieldtype === 'Tab Break'"
-								v-show="isFieldVisible(df)"
 								class="pt-3 pb-1 border-b border-gray-200 text-xs font-bold uppercase tracking-wide text-gray-500"
 							>
 								{{ df.label }}
 							</div>
 
-							<!-- Field -->
-							<div v-else v-show="isFieldVisible(df)">
+							<!-- Inline Child Table -->
+							<div
+								v-else-if="df.fieldtype === 'Table' && df._childTable"
+								class="rounded-xl border border-gray-200 overflow-hidden bg-gray-50/50"
+							>
+								<div class="px-3.5 py-2.5 bg-gray-50 border-b border-gray-200 flex items-center justify-between gap-2">
+									<span class="text-xs font-semibold text-gray-800">
+										{{ df._childTable.label }} ({{ (childTables[df.fieldname] || []).length }})
+									</span>
+									<Button
+										v-if="canEditChildTable(df._childTable)"
+										variant="outline"
+										size="sm"
+										class="bg-white"
+										@click="addChildRowAndOpen(df._childTable)"
+									>
+										+ Add Row
+									</Button>
+								</div>
+
+								<div v-if="(childTables[df.fieldname] || []).length" class="divide-y divide-gray-200 bg-white">
+									<button
+										v-for="(row, rIdx) in childTables[df.fieldname]"
+										:key="rIdx"
+										type="button"
+										class="w-full px-3.5 py-3 flex items-center justify-between gap-3 text-left hover:bg-gray-50 active:bg-gray-100 transition"
+										@click="openChildRowSheet(df._childTable, rIdx)"
+									>
+										<div class="min-w-0 flex-1 space-y-1">
+											<div class="text-sm font-semibold text-gray-900 truncate">
+												{{ childRowHeadline(df._childTable, row, rIdx) }}
+											</div>
+											<div
+												v-if="childRowSummary(df._childTable, row).length"
+												class="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-gray-500"
+											>
+												<span
+													v-for="item in childRowSummary(df._childTable, row)"
+													:key="item.label"
+													class="truncate max-w-full"
+												>
+													<span class="font-medium text-gray-400">{{ item.label }}:</span>
+													{{ item.value }}
+												</span>
+											</div>
+										</div>
+										<FeatherIcon name="chevron-right" class="h-4 w-4 text-gray-400 shrink-0" />
+									</button>
+								</div>
+								<div v-else class="px-3.5 py-4 text-center text-xs text-gray-400 bg-white">
+									No rows yet
+								</div>
+							</div>
+
+							<!-- Standard Field -->
+							<div v-else>
 								<label
 									v-if="df.fieldtype !== 'Check'"
 									class="block text-xs font-medium text-gray-600 mb-1"
@@ -381,84 +434,6 @@
 								/>
 							</div>
 						</template>
-					</div>
-
-					<!-- Child Tables -->
-					<div
-						v-for="ct in visibleChildTables"
-						:key="ct.fieldname"
-						class="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm"
-					>
-						<div class="px-4 py-3 bg-gray-50 border-b border-gray-200 flex items-center justify-between">
-							<span class="text-xs font-semibold text-gray-800">
-								{{ ct.label }} ({{ (childTables[ct.fieldname] || []).length }})
-							</span>
-							<Button
-								v-if="canEditChildTable(ct)"
-								variant="outline"
-								size="sm"
-								class="bg-white"
-								@click="addChildRow(ct.fieldname)"
-							>
-								+ Add Row
-							</Button>
-						</div>
-						<div class="overflow-x-auto">
-							<table class="min-w-full divide-y divide-gray-200 text-xs">
-								<thead class="bg-gray-50">
-									<tr>
-										<th
-											v-for="c in ct.columns"
-											:key="c.fieldname"
-											class="px-3 py-2 text-left font-semibold text-gray-600 whitespace-nowrap"
-										>
-											{{ c.label }}
-										</th>
-										<th v-if="canEditChildTable(ct)" class="px-2 py-2" />
-									</tr>
-								</thead>
-								<tbody class="divide-y divide-gray-100">
-									<tr
-										v-for="(row, rIdx) in childTables[ct.fieldname] || []"
-										:key="rIdx"
-									>
-										<td
-											v-for="c in ct.columns"
-											:key="c.fieldname"
-											class="px-2.5 py-2 whitespace-nowrap"
-										>
-											<input
-												v-if="canEditChildTable(ct)"
-												v-model="row[c.fieldname]"
-												type="text"
-												class="w-full min-w-[100px] rounded border border-gray-300 px-2 py-1 text-xs text-gray-900"
-											/>
-											<span v-else class="text-gray-800">
-												{{ row[c.fieldname] ?? "—" }}
-											</span>
-										</td>
-										<td v-if="canEditChildTable(ct)" class="px-2 py-2">
-											<button
-												type="button"
-												class="text-red-500 hover:text-red-700 p-1"
-												aria-label="Remove row"
-												@click="removeChildRow(ct.fieldname, rIdx)"
-											>
-												<FeatherIcon name="trash-2" class="h-3.5 w-3.5" />
-											</button>
-										</td>
-									</tr>
-									<tr v-if="!(childTables[ct.fieldname] || []).length">
-										<td
-											:colspan="ct.columns.length + (canEditChildTable(ct) ? 1 : 0)"
-											class="px-3 py-4 text-center text-gray-400"
-										>
-											No rows
-										</td>
-									</tr>
-								</tbody>
-							</table>
-						</div>
 					</div>
 
 					<!-- Connected Records Trigger -->
@@ -593,6 +568,120 @@
 				</ion-content>
 			</ion-modal>
 
+			<!-- Child Table Row Detail / Edit Drawer Sheet -->
+			<ion-modal
+				ref="childRowModalRef"
+				class="cc-sheet-modal"
+				:is-open="Boolean(activeChildRow)"
+				:initial-breakpoint="0.85"
+				:breakpoints="[0, 0.65, 0.85, 0.95]"
+				@didDismiss="activeChildRow = null"
+			>
+				<template v-if="activeChildRow && activeChildRowObj">
+					<ion-header class="ion-no-border">
+						<div class="bg-white border-b border-gray-200 px-4 pt-5 pb-3 flex items-center justify-between gap-2">
+							<div class="min-w-0">
+								<h2 class="text-base font-bold text-gray-900 truncate">
+									{{ activeChildRow.ct.label }} #{{ activeChildRow.rIdx + 1 }}
+								</h2>
+								<p class="text-xs text-gray-500 truncate">
+									{{ canEditChildTable(activeChildRow.ct) ? "Tap fields to edit" : "Read-only row details" }}
+								</p>
+							</div>
+							<div class="flex items-center gap-2 shrink-0">
+								<Button variant="solid" size="sm" @click="closeChildRowSheet">
+									Done
+								</Button>
+							</div>
+						</div>
+					</ion-header>
+
+					<ion-content class="ion-padding" style="--background: #f4f5f6;">
+						<div class="space-y-3.5 pb-16">
+							<div class="bg-white rounded-xl border border-gray-200 p-4 space-y-3.5 shadow-sm">
+								<div
+									v-for="cf in activeChildFields"
+									:key="cf.fieldname"
+								>
+									<label
+										v-if="cf.fieldtype !== 'Check'"
+										class="block text-xs font-medium text-gray-600 mb-1"
+									>
+										{{ cf.label }}
+										<span v-if="cf.reqd" class="text-red-500">*</span>
+									</label>
+
+									<label
+										v-if="cf.fieldtype === 'Check'"
+										class="flex items-center gap-2.5 py-1 text-sm text-gray-800"
+									>
+										<input
+											type="checkbox"
+											:checked="Boolean(activeChildRowObj[cf.fieldname])"
+											:disabled="!canEditChildTable(activeChildRow.ct) || cf.read_only"
+											class="h-4 w-4 rounded border-gray-300"
+											@change="activeChildRowObj[cf.fieldname] = $event.target.checked ? 1 : 0"
+										/>
+										<span>{{ cf.label }}</span>
+									</label>
+
+									<select
+										v-else-if="cf.fieldtype === 'Select'"
+										v-model="activeChildRowObj[cf.fieldname]"
+										:disabled="!canEditChildTable(activeChildRow.ct) || cf.read_only"
+										class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 disabled:bg-gray-100"
+									>
+										<option v-for="opt in selectOptions(cf)" :key="opt" :value="opt">
+											{{ opt || "-- Select --" }}
+										</option>
+									</select>
+
+									<LinkField
+										v-else-if="cf.fieldtype === 'Link' && cf.options"
+										:modelValue="String(activeChildRowObj[cf.fieldname] ?? '')"
+										:doctype="cf.options"
+										:disabled="!canEditChildTable(activeChildRow.ct) || cf.read_only"
+										@update:modelValue="activeChildRowObj[cf.fieldname] = $event"
+									/>
+
+									<textarea
+										v-else-if="['Small Text', 'Text', 'Long Text', 'Text Editor'].includes(cf.fieldtype)"
+										v-model="activeChildRowObj[cf.fieldname]"
+										rows="4"
+										:disabled="!canEditChildTable(activeChildRow.ct) || cf.read_only"
+										class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 disabled:bg-gray-100"
+									/>
+
+									<input
+										v-else
+										v-model="activeChildRowObj[cf.fieldname]"
+										:type="inputTypeFor(cf)"
+										step="any"
+										:disabled="!canEditChildTable(activeChildRow.ct) || cf.read_only"
+										class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 disabled:bg-gray-100"
+									/>
+								</div>
+							</div>
+
+							<div v-if="canEditChildTable(activeChildRow.ct)" class="pt-1">
+								<Button
+									variant="subtle"
+									theme="red"
+									size="md"
+									class="w-full"
+									@click="deleteActiveChildRow"
+								>
+									<template #prefix>
+										<FeatherIcon name="trash-2" class="h-4 w-4" />
+									</template>
+									Remove Row
+								</Button>
+							</div>
+						</div>
+					</ion-content>
+				</template>
+			</ion-modal>
+
 			<!-- Send a Raven Bottom Sheet -->
 			<SendRavenModal
 				v-if="docName && ravenInstalled"
@@ -642,6 +731,8 @@ const connectionsLoading = ref(false)
 const connectionsLoaded = ref(false)
 const connectedRecords = ref([])
 const ravenOpen = ref(false)
+const activeChildRow = ref(null)
+const childRowModalRef = ref(null)
 
 const linkedTemplates = computed(() => meta.value?.linked_templates || [])
 const hasConnections = computed(() => Boolean(meta.value?.has_connections))
@@ -697,23 +788,123 @@ function createConnectedDoc(targetDoctype, fieldname) {
 	openNewWithDefaults(targetDoctype, { [fieldname]: docName.value })
 }
 
-const renderableFields = computed(() => {
-	if (!meta.value?.fields) return []
-	let secDep = ""
-	return meta.value.fields
-		.filter((df) => df.fieldtype !== "Column Break")
-		.map((df) => {
-			if (df.fieldtype === "Section Break" || df.fieldtype === "Tab Break") {
-				secDep = df.depends_on || ""
-				return { ...df, _secDep: "" }
-			}
-			return { ...df, _secDep: secDep }
-		})
+const childTableMap = computed(() => {
+	const map = {}
+	for (const ct of meta.value?.child_tables || []) {
+		map[ct.fieldname] = ct
+	}
+	return map
 })
 
-const visibleChildTables = computed(() =>
-	(meta.value?.child_tables || []).filter((ct) => evalDependsOn(ct.depends_on))
-)
+const visibleRenderableFields = computed(() => {
+	if (!meta.value?.fields) return []
+	let tabDep = ""
+	let secDep = ""
+	const annotated = meta.value.fields
+		.filter((df) => df.fieldtype !== "Column Break")
+		.map((df) => {
+			if (df.fieldtype === "Tab Break") {
+				tabDep = df.depends_on || ""
+				secDep = ""
+				return { ...df, _tabDep: "", _secDep: "", _isBreak: true }
+			}
+			if (df.fieldtype === "Section Break") {
+				secDep = df.depends_on || ""
+				return { ...df, _tabDep: tabDep, _secDep: "", _isBreak: true }
+			}
+			const ct = df.fieldtype === "Table" ? childTableMap.value[df.fieldname] : null
+			return { ...df, _tabDep: tabDep, _secDep: secDep, _childTable: ct, _isBreak: false }
+		})
+
+	// Evaluate visibility for every non-break field/table
+	const isContentVisible = (df) => {
+		if (df.fieldtype === "Table") {
+			if (!df._childTable) return false
+			return evalDependsOn(df._tabDep) && evalDependsOn(df._secDep) && evalDependsOn(df._childTable.depends_on)
+		}
+		return evalDependsOn(df._tabDep) && evalDependsOn(df._secDep) && evalDependsOn(df.depends_on)
+	}
+
+	// Only emit a Section/Tab Break if it is visible AND followed by at least one visible content item
+	const result = []
+	let pendingBreak = null
+	for (const item of annotated) {
+		if (item._isBreak) {
+			const breakVisible = evalDependsOn(item._tabDep) && evalDependsOn(item.depends_on)
+			pendingBreak = breakVisible && item.label ? item : null
+			continue
+		}
+		if (!isContentVisible(item)) continue
+		if (pendingBreak) {
+			result.push(pendingBreak)
+			pendingBreak = null
+		}
+		result.push(item)
+	}
+	return result
+})
+
+const activeChildRowObj = computed(() => {
+	if (!activeChildRow.value) return null
+	const rows = childTables[activeChildRow.value.ct.fieldname] || []
+	return rows[activeChildRow.value.rIdx] || null
+})
+
+const activeChildFields = computed(() => {
+	if (!activeChildRow.value) return []
+	const ct = activeChildRow.value.ct
+	return (ct.all_fields && ct.all_fields.length) ? ct.all_fields : (ct.columns || [])
+})
+
+function openChildRowSheet(ct, rIdx) {
+	activeChildRow.value = { ct, rIdx }
+}
+
+function closeChildRowSheet() {
+	childRowModalRef.value?.$el?.dismiss?.()
+	activeChildRow.value = null
+}
+
+function addChildRowAndOpen(ct) {
+	addChildRow(ct.fieldname)
+	const idx = (childTables[ct.fieldname]?.length || 1) - 1
+	openChildRowSheet(ct, idx)
+}
+
+function deleteActiveChildRow() {
+	if (!activeChildRow.value) return
+	const { ct, rIdx } = activeChildRow.value
+	removeChildRow(ct.fieldname, rIdx)
+	closeChildRowSheet()
+}
+
+function childRowHeadline(ct, row, rIdx) {
+	const cols = ct.columns || []
+	for (const c of cols) {
+		const v = row?.[c.fieldname]
+		if (v !== undefined && v !== null && String(v).trim() !== "") {
+			return String(v).trim()
+		}
+	}
+	return `${ct.label} #${rIdx + 1}`
+}
+
+function childRowSummary(ct, row) {
+	const cols = ct.columns || []
+	let skippedHeadline = false
+	const out = []
+	for (const c of cols) {
+		const v = row?.[c.fieldname]
+		if (v === undefined || v === null || String(v).trim() === "") continue
+		if (!skippedHeadline) {
+			skippedHeadline = true
+			continue
+		}
+		out.push({ label: c.label, value: String(v).trim() })
+		if (out.length >= 3) break
+	}
+	return out
+}
 
 const canSubmit = computed(
 	() =>
@@ -963,7 +1154,7 @@ async function loadForm() {
 		const todayStr = new Date().toISOString().slice(0, 10)
 		form.docstatus = doc.docstatus || 0
 		for (const df of res?.fields || []) {
-			if (["Section Break", "Column Break", "Tab Break"].includes(df.fieldtype)) continue
+			if (["Section Break", "Column Break", "Tab Break", "Table"].includes(df.fieldtype)) continue
 			let val = doc[df.fieldname]
 			if (val === undefined || val === null || val === "") {
 				if (queryDefaults[df.fieldname] !== undefined) {
@@ -1006,7 +1197,7 @@ async function saveDoc() {
 	try {
 		const payload = docName.value ? { name: docName.value } : {}
 		for (const df of meta.value?.fields || []) {
-			if (["Section Break", "Column Break", "Tab Break"].includes(df.fieldtype)) continue
+			if (["Section Break", "Column Break", "Tab Break", "Table"].includes(df.fieldtype)) continue
 			if (isFieldReadOnly(df)) continue
 			if (docName.value && df.fieldtype === "Text Editor" && !dirtyRichFields.has(df.fieldname)) {
 				continue

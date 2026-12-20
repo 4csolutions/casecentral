@@ -668,7 +668,7 @@ def get_doctype_meta_and_doc(doctype: str, name: str | None = None) -> dict:
 		"Data", "Link", "Dynamic Link", "Select", "Date", "Datetime", "Time", "Int", "Float",
 		"Currency", "Percent", "Check", "Small Text", "Text", "Long Text",
 		"Text Editor", "Phone", "Read Only", "Attach", "Attach Image", "Barcode",
-		"Color", "Rating", "Section Break", "Column Break", "Tab Break",
+		"Color", "Rating", "Table", "Section Break", "Column Break", "Tab Break",
 	}
 
 	for df in meta.fields:
@@ -737,6 +737,18 @@ def get_doctype_meta_and_doc(doctype: str, name: str | None = None) -> dict:
 					for cdf in child_meta.fields
 					if cdf.fieldtype not in ("Section Break", "Column Break", "Tab Break")
 				][:4]
+			all_child_fields = [
+				{
+					"fieldname": cdf.fieldname,
+					"label": cdf.label or cdf.fieldname,
+					"fieldtype": cdf.fieldtype,
+					"options": cdf.options,
+					"reqd": bool(cdf.reqd),
+					"read_only": bool(cdf.read_only),
+				}
+				for cdf in child_meta.fields
+				if not cdf.hidden and cdf.fieldtype not in ("Section Break", "Column Break", "Tab Break", "HTML")
+			]
 			eff_dep = df.depends_on or current_section_dep
 			child_tables.append({
 				"fieldname": df.fieldname,
@@ -747,6 +759,7 @@ def get_doctype_meta_and_doc(doctype: str, name: str | None = None) -> dict:
 				"read_only": bool(df.read_only),
 				"read_only_depends_on": df.read_only_depends_on or "",
 				"columns": child_cols,
+				"all_fields": all_child_fields,
 				"rows": rows,
 			})
 

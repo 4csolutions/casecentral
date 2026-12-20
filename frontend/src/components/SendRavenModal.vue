@@ -1,5 +1,6 @@
 <template>
 	<ion-modal
+		ref="modalRef"
 		class="cc-sheet-modal"
 		:is-open="isOpen"
 		:initial-breakpoint="0.85"
@@ -184,6 +185,7 @@ const props = defineProps({
 
 const emit = defineEmits(["close", "sent"])
 
+const modalRef = ref(null)
 const loading = ref(false)
 const sending = ref(false)
 const channels = ref([])
@@ -252,6 +254,7 @@ async function send() {
 }
 
 function close() {
+	modalRef.value?.$el?.dismiss?.()
 	emit("close")
 }
 
