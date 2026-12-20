@@ -4,7 +4,9 @@
 *.swp
 tags
 casecentral/docs/current
+node_modules
 node_modules/
+casecentral/public/node_modules
 casecentral/public/dist
 casecentral/public/frontend
 casecentral/www/casecentral_app.html
