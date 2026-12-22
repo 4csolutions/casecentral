@@ -164,7 +164,7 @@
 										{{ formatDate(ev.next_hearing_date || ev.appointment_datetime || ev.start) }}
 									</div>
 								</div>
-								<StatusBadge :status="ev.status" />
+								<StatusBadge :status="ev.status" :doctype="doctype" />
 							</button>
 						</div>
 					</div>
@@ -198,7 +198,7 @@
 										{{ row.name }}
 									</div>
 								</div>
-								<StatusBadge :status="getRowStatus(row)" />
+								<StatusBadge :status="getRowStatus(row)" :doctype="doctype" />
 							</div>
 
 							<div

@@ -107,7 +107,7 @@
 								<div v-if="a.appointment_time" class="text-xs font-medium text-gray-700">
 									{{ String(a.appointment_time).slice(0, 5) }}
 								</div>
-								<StatusBadge :status="a.status" />
+								<StatusBadge :status="a.status" doctype="Customer Appointment" />
 							</div>
 						</button>
 					</div>
@@ -157,7 +157,7 @@
 								</div>
 							</div>
 							<div class="text-right shrink-0 space-y-1">
-								<StatusBadge :status="c.status" />
+								<StatusBadge :status="c.status" doctype="Case" />
 							</div>
 						</button>
 					</div>

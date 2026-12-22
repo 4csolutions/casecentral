@@ -88,7 +88,7 @@
 					>
 						<div class="flex items-center gap-2">
 							<span class="text-xs font-semibold text-gray-700">File Movement</span>
-							<StatusBadge :status="form.status" />
+							<StatusBadge :status="form.status" doctype="File Movement" />
 						</div>
 						<div class="flex gap-2">
 							<Button

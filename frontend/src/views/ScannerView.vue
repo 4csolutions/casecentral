@@ -66,7 +66,7 @@
 								Matter: {{ result.matter }}
 							</div>
 							<div v-if="result.taken_away" class="mt-1">
-								<StatusBadge status="Taken Away" />
+								<StatusBadge status="Taken Away" doctype="File Movement" />
 							</div>
 						</div>
 						<Button variant="solid" size="sm" @click="openResult">Open</Button>

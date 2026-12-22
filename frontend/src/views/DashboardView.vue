@@ -85,7 +85,7 @@
 								<div class="text-xs font-medium text-gray-700">
 									{{ formatDate(c.next_hearing_date) }}
 								</div>
-								<StatusBadge :status="c.status" />
+								<StatusBadge :status="c.status" doctype="Case" />
 							</div>
 						</button>
 					</div>
@@ -124,7 +124,7 @@
 									{{ m.name }} · {{ m.service || m.matter_type || "Matter" }}
 								</div>
 							</div>
-							<StatusBadge :status="m.status" />
+							<StatusBadge :status="m.status" doctype="Matter" />
 						</button>
 					</div>
 					<EmptyState v-else icon="folder" message="No recent matters" />
